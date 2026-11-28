@@ -46,3 +46,12 @@ export const navDoor = {
 } as const;
 
 export const ARCADE_HOLD_MS = 3000;
+
+/**
+ * Whether a hold that began at `since` has lasted the full time by `now`.
+ * The release asks this as well as the timer, so a page too busy to run the
+ * timer on time still opens the door for someone who held long enough.
+ */
+export function holdCompleted(since: number | null, now: number): boolean {
+  return since !== null && now - since >= ARCADE_HOLD_MS;
+}

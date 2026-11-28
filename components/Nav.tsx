@@ -9,7 +9,7 @@ import { INITIAL_SHELL, shellStore } from "@/lib/shell";
 import { requestArcadeLeave, requestCommand } from "@/lib/shell-request";
 import { profile } from "@/content/profile";
 import { useSystem } from "@/components/system/SystemProvider";
-import { ARCADE_HOLD_MS, navDoor, navShown as items } from "@/content/nav";
+import { ARCADE_HOLD_MS, holdCompleted, navDoor, navShown as items } from "@/content/nav";
 
 const getServerShell = () => INITIAL_SHELL;
 
@@ -41,6 +41,7 @@ export default function Nav() {
   const shownPath = arcadeOpen ? "~/arcade" : path === "/" ? "~" : path;
   const listRef = useRef<HTMLUListElement>(null);
   const holdTimer = useRef<number | null>(null);
+  const heldSince = useRef<number | null>(null);
   const [holding, setHolding] = useState(false);
   const leaveArcade = () => {
     shellStore.dispatch({ type: "close" });
@@ -56,14 +57,24 @@ export default function Nav() {
   const cancelHold = () => {
     if (holdTimer.current !== null) window.clearTimeout(holdTimer.current);
     holdTimer.current = null;
+    heldSince.current = null;
     setHolding(false);
+  };
+  // Letting go after the full time opens the door even if the timer has not
+  // run yet: on a stalled page both are overdue and either can come first.
+  const releaseHold = () => {
+    const done = holdCompleted(heldSince.current, performance.now());
+    cancelHold();
+    if (done) openArcade();
   };
   const startHold = (event: ReactPointerEvent<HTMLSpanElement>) => {
     if (event.button !== 0 || arcadeOpen) return;
     cancelHold();
     setHolding(true);
+    heldSince.current = performance.now();
     holdTimer.current = window.setTimeout(() => {
       holdTimer.current = null;
+      heldSince.current = null;
       setHolding(false);
       openArcade();
     }, ARCADE_HOLD_MS);
@@ -98,7 +109,7 @@ export default function Nav() {
         className={`nav__prompt${holding ? " is-holding" : ""}`}
         aria-hidden="true"
         onPointerDown={startHold}
-        onPointerUp={cancelHold}
+        onPointerUp={releaseHold}
         onPointerLeave={cancelHold}
         onPointerCancel={cancelHold}
         onContextMenu={(event) => {
