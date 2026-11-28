@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { STARVED_DPR, STARVED_FRAME_MS, isStarved, slowRun } from "@/lib/tube-load";
 import { Mesh, Program, RenderTarget, Renderer, Triangle } from "ogl";
 import { EFFECT_STRENGTH, MAX_FRAME_IMPACTS, THEME_PHOSPHOR } from "@/lib/system";
 import {
@@ -874,13 +875,19 @@ export default function PhosphorScreen() {
 
     let degraded = false;
     let lowFrames = 0;
+    // The blunter step after `degraded`, for a machine the tube is starving.
+    // `lib/tube-load.ts` has the measurement and the rule.
+    let starved = false;
+    let slow = 0;
 
     let lastW = 0;
     let lastH = 0;
+    let resizeForced = false;
     const resize = () => {
       const w = window.innerWidth;
       const h = window.innerHeight;
-      if (isSmall && w === lastW && Math.abs(h - lastH) < 120) return;
+      if (isSmall && w === lastW && Math.abs(h - lastH) < 120 && !resizeForced) return;
+      resizeForced = false;
       lastW = w;
       lastH = h;
       renderer.setSize(w, h);
@@ -903,7 +910,7 @@ export default function PhosphorScreen() {
     resize();
     window.addEventListener("resize", resize, { passive: true });
 
-    const minFrameMs = isSmall ? 1000 / 30 : 0;
+    let minFrameMs = isSmall ? 1000 / 30 : 0;
     let lastDrawn = -Infinity;
     const impacts = shared.uImpacts.value as number[];
     /** The ejected monitor's layout for the current viewport, built on first need. */
@@ -913,10 +920,24 @@ export default function PhosphorScreen() {
 
     const draw = (time: number) => {
       if (time - lastDrawn < minFrameMs) return;
-      const dt = Math.min(64, time - lastDrawn);
+      const gap = time - lastDrawn;
+      const dt = Math.min(64, gap);
       lastDrawn = time;
 
       const f = frame.current;
+      slow = slowRun(slow, gap, f.uptimeMs);
+      if (!starved && isStarved(slow)) {
+        // Draw a quarter of the pixels, twice a second, on the phone shader,
+        // and let the page have the main thread. Once, and not undone: a
+        // machine that drew at four frames a second has not found a graphics
+        // card since.
+        starved = true;
+        degraded = true;
+        renderer.dpr = Math.min(targetDpr, STARVED_DPR);
+        minFrameMs = STARVED_FRAME_MS;
+        resizeForced = true;
+        resize();
+      }
       const s = settingsRef.current;
       const now = performance.now();
 

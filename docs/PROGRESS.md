@@ -18,6 +18,11 @@ note `personal-site`.
 - [x] `nosniff`, `Referrer-Policy` and `X-Frame-Options` on every route. No CSP yet (inline scripts).
 - [x] A second Search Console proof file, for his personal Google account.
 
+- [x] The red `phone` job on main since 25 November, found by reproducing it in a two-core Linux
+  container: the shader starves the page on a machine with no graphics card, and three races in
+  the dock, the hold door and the arcade's Back listener made that fatal to the timed checks. All
+  four fixed (`docs/agents/machine.md`, last section).
+
 Left for him, because they are his words or his accounts: the Hatch105 bullets, the per-install
 secret claim in the Shopify article, the 66-day figure in the customer article's chart,
 presterly.com still selling while the site says it was wound down, and the README's stale lines.

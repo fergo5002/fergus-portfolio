@@ -194,3 +194,29 @@ is `inert` while it plays. The traffic lights are hollow phosphor at rest and Ma
 close and minimise both minimise, zoom fills the screen. While gravity or eject is on, a pill
 beside the handle offers the way back ("restore page", "back in"), and nowhere else does.
 `.screen` keeps `--dock-clear` at the bottom so the last line of every page clears the handle.
+
+## A tube that starves the page steps down (2026-11-28)
+
+Measured in a two-core Linux container with no graphics card, the machine CI runs on: the
+full-screen shader drew three to five frames a second, every frame a long task, and timers
+arrived four to eight seconds late. That was true before and after the 25 November release. It
+only showed then because the dock and the hold door are timed: a three-second hold took eleven
+seconds and the terminal took six to open, and the `phone` job failed four runs in five.
+
+`lib/tube-load.ts` holds the rule. Eight draws in a row, each a tenth of a second or more after
+the last, and `PhosphorScreen` steps down once: half the device pixel ratio (a quarter of the
+pixels), a draw every 500 ms, the phone shader. Same container, same pages, after: 60 frames a
+second for the page, no long tasks, timers 120 ms late. It is not undone for the life of the page.
+
+Three races the same trails showed, fixed with it:
+
+- The dock settled on the phase its signal was created under. `dockSettle` in `lib/dock.ts` now
+  takes the shell's word at that moment, so a late "opening is done" cannot reopen a closed window.
+- The arcade door opens on a release after the full hold as well as on the timer
+  (`holdCompleted` in `content/nav.ts`): on a stalled page either can come first.
+- The arcade room listens for Back from a layout effect, so it is listening as soon as it is in
+  the document.
+
+To reproduce a CI-only failure, run the build and the check in
+`mcr.microsoft.com/playwright:<version>-noble` with `--cpus=2`. A Mac passes every time.
+
