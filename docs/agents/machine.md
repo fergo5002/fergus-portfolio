@@ -203,10 +203,18 @@ arrived four to eight seconds late. That was true before and after the 25 Novemb
 only showed then because the dock and the hold door are timed: a three-second hold took eleven
 seconds and the terminal took six to open, and the `phone` job failed four runs in five.
 
-`lib/tube-load.ts` holds the rule. Eight draws in a row, each a tenth of a second or more after
-the last, and `PhosphorScreen` steps down once: half the device pixel ratio (a quarter of the
-pixels), a draw every 500 ms, the phone shader. Same container, same pages, after: 60 frames a
-second for the page, no long tasks, timers 120 ms late. It is not undone for the life of the page.
+`lib/tube-load.ts` holds the rule, and it convicts only on evidence, because a slow page is not
+proof the tube is why. After eight frames in a row a tenth of a second or more apart,
+`PhosphorScreen` stops drawing for a second and watches the page's frames. If they come back
+quick without it, the tube was the cause and it steps down once, for the life of the page: half
+its own pixel ratio (a quarter of the pixels), a draw every 500 ms, the phone shader. If they stay
+slow it was something else (a route change, a game), it goes back to drawing and does not ask
+again for ten seconds. Same container, same pages, after: 60 frames a second for the page, no
+long tasks, timers 120 ms late.
+
+Known and left: a starved tube draws twice a second, so gravity impacts (340 ms) and the boot
+beam's eight-point path can fall between draws, and the ejected monitor's drawn case moves in
+half-second steps behind its CSS controls. The page working beats those on a machine that slow.
 
 Three races the same trails showed, fixed with it:
 

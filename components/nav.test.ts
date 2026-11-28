@@ -106,7 +106,7 @@ describe("a hold that lasted long enough opens the door, whichever fires first",
 
   it("is what the release asks, and sliding off still only cancels", () => {
     const src = code(nav);
-    expect(src).toMatch(/holdCompleted\(heldSince\.current, performance\.now\(\)\)/);
+    expect(src).toMatch(/holdCompleted\(heldSince\.current, event\.timeStamp\)/);
     expect(src).toMatch(/onPointerLeave=\{cancelHold\}/);
   });
 });

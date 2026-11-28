@@ -9,24 +9,63 @@
  * over twenty seconds to arrive at that rate and did not change the cost
  * enough to matter.
  *
- * So a second, blunter step: when eight draws in a row each come a tenth of a
- * second or more after the last, the tube is the reason the page is slow. It
- * then draws a quarter of the pixels, twice a second, and gives the main
- * thread back. Eight in a row, not eight in total, so one long pause (a
- * garbage collection, a tab coming back) never trips it.
+ * So a second, blunter step, taken only on evidence. A slow page is not proof
+ * the tube is why: a heavy route change or a game can stall the frames of a
+ * machine that draws the tube easily. So the tube is put on trial. After eight
+ * slow frames in a row it stops drawing for a second and watches. If the
+ * frames come back quick while it is not drawing, it was the cause, and it
+ * steps down for the life of the page: a quarter of the pixels, two draws a
+ * second. If they stay slow, it was not, and it goes back to drawing and does
+ * not ask again for ten seconds.
  */
-export const STARVED_GAP_MS = 100;
-export const STARVED_RUN = 8;
-/** How often a starved tube draws, and at what share of a CSS pixel. */
+export const SLOW_GAP_MS = 100;
+export const SLOW_RUN = 8;
+/** How long the tube stops drawing to see whether the page recovers without it. */
+export const TRIAL_MS = 1000;
+/** Frames at the start of a trial that still carry the last draw's cost. */
+export const TRIAL_SKIP = 2;
+/** After an acquittal, how long before the tube may be tried again. */
+export const RETRIAL_MS = 10_000;
+/** How often a starved tube draws, and the share of its pixel ratio it keeps. */
 export const STARVED_FRAME_MS = 500;
 export const STARVED_DPR = 0.5;
 
-/** The run of slow draws after this one. `uptimeMs` keeps the first second, which is all set-up, out of it. */
-export function slowRun(run: number, gapMs: number, uptimeMs: number): number {
-  if (uptimeMs <= 1000) return 0;
-  return gapMs >= STARVED_GAP_MS ? run + 1 : 0;
+export type TubeLoad =
+  | { mode: "watching"; run: number; notBefore: number }
+  | { mode: "trial"; since: number; frames: number; slow: number }
+  | { mode: "starved" };
+
+export const WATCHING: TubeLoad = { mode: "watching", run: 0, notBefore: 0 };
+
+/**
+ * One frame of the page's clock. `gapMs` is the time since the previous frame,
+ * whether or not the tube drew in it; `now` is the frame's time; `uptimeMs`
+ * keeps the first second, which is all set-up, out of it.
+ */
+export function tubeLoad(state: TubeLoad, gapMs: number, now: number, uptimeMs: number): TubeLoad {
+  if (state.mode === "starved") return state;
+  const slow = gapMs >= SLOW_GAP_MS;
+
+  if (state.mode === "watching") {
+    if (uptimeMs <= 1000 || now < state.notBefore) return state.run === 0 ? state : { ...state, run: 0 };
+    const run = slow ? state.run + 1 : 0;
+    if (run >= SLOW_RUN) return { mode: "trial", since: now, frames: 0, slow: 0 };
+    return { ...state, run };
+  }
+
+  // On trial: the tube is not drawing. Count what the page does without it.
+  const frames = state.frames + 1;
+  const counted = frames > TRIAL_SKIP;
+  const next = { ...state, frames, slow: state.slow + (counted && slow ? 1 : 0) };
+  if (now - state.since < TRIAL_MS) return next;
+  const judged = frames - TRIAL_SKIP;
+  // Guilty only if the page clearly recovered: enough frames to judge by, and
+  // fewer than one in four of them slow.
+  const recovered = judged >= 6 && next.slow * 4 < judged;
+  return recovered ? { mode: "starved" } : { mode: "watching", run: 0, notBefore: now + RETRIAL_MS };
 }
 
-export function isStarved(run: number): boolean {
-  return run >= STARVED_RUN;
+/** Whether the tube should draw this frame at all. */
+export function tubeDraws(state: TubeLoad): boolean {
+  return state.mode !== "trial";
 }

@@ -62,8 +62,10 @@ export default function Nav() {
   };
   // Letting go after the full time opens the door even if the timer has not
   // run yet: on a stalled page both are overdue and either can come first.
-  const releaseHold = () => {
-    const done = holdCompleted(heldSince.current, performance.now());
+  // Timed from the events' own stamps, not from when their handlers got to
+  // run: on a stalled page a late handler would stretch a short press.
+  const releaseHold = (event: ReactPointerEvent<HTMLSpanElement>) => {
+    const done = holdCompleted(heldSince.current, event.timeStamp);
     cancelHold();
     if (done) openArcade();
   };
@@ -71,7 +73,7 @@ export default function Nav() {
     if (event.button !== 0 || arcadeOpen) return;
     cancelHold();
     setHolding(true);
-    heldSince.current = performance.now();
+    heldSince.current = event.timeStamp;
     holdTimer.current = window.setTimeout(() => {
       holdTimer.current = null;
       heldSince.current = null;
