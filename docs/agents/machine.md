@@ -180,8 +180,9 @@ brought with it:
 
 ## Quieter by a quarter, and the dock (2026-11-25)
 
-**Every ambient effect runs at 75% (`EFFECT_STRENGTH` in `lib/system.ts`, `--fx` in
-`globals.css`).** Fergus found them hard on the eyes and asked for them toned down by 25%. One
+**Every ambient effect runs at 64% (`EFFECT_STRENGTH` in `lib/system.ts`, `--fx` in
+`globals.css`).** Fergus found them hard on the eyes and asked for them toned down by 25%, then
+by a further 15% on 2026-11-29 (0.75 times 0.85). One
 number, read in both places: the shader bakes it in as `FX` and scales the pointer glow and
 ripple, the hum, the chromatic split, the scanlines and the rain by it; the stylesheet multiplies
 the glow, scanlines, vignette, flicker and glass alphas by `--fx`. Change both together. It scales

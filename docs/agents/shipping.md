@@ -15,8 +15,13 @@ with the commit SHA attached. The temp-directory CLI shipping that carried the s
 private is retired; if a git deployment ever comes back `BLOCKED`, that is a finding to report, not
 a reason to reach for it.
 
-`main` requires the `check`, `mutation` and `phone` GitHub Actions jobs from `.github/workflows/ci.yml`
-(types, tests, build; then the mutation check). Code goes through pull requests. Docs-only commits
+`main` requires the `check` and `phone` GitHub Actions jobs from `.github/workflows/ci.yml`: types,
+tests and the build, then the phone check on four routes and the cold boot in a real browser.
+A few minutes. Until 2026-11-29 every pull request also ran 450 mutation cases in six shards and
+about thirty browser checks, half an hour in all, and Fergus called time on it ("we do not need
+that much CI"). Those are `.github/workflows/full.yml` now: every Monday against main, and by
+hand from the Actions tab on any branch (`gh workflow run full --ref <branch>`). Run it before
+shipping a change to a guard, the contact feature, a tool or the arcade. Code goes through pull requests. Docs-only commits
 may land on `main` directly. **Confirm every deployment the same way regardless**: read `readyState`
 and `aliasAssigned` from `https://api.vercel.com/v13/deployments/<id>?teamId=<team>`, or list them
 with `v6/deployments?projectId=...&teamId=...&target=production`. Do not trust the CLI's exit code,
