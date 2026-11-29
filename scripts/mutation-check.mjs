@@ -2779,7 +2779,7 @@ const MUTATIONS = [
   {
     name: "phone nav: the one-character home link shrinks below a thumb's width",
     file: "app/globals.css",
-    pattern: /(\.nav__list li:first-child \.nav__link \{\r?\n    justify-content: center;\r?\n    )min-width: 44px;/,
+    pattern: /(\.nav__list li:first-child \.nav__link \{\r?\n    )min-width: 44px;/,
     replace: "$1min-width: 32px;",
     tests: "app/globals.test.ts",
   },

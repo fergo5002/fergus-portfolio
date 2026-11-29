@@ -2139,8 +2139,18 @@ html.js .exp__spine {
   .nav__link {
     padding: 0 4px;
   }
+  /* The link is as tall as the bar here, so its bottom border lands on the
+     bar's own edge and the active page had no mark but its colour. Underline
+     the word instead. */
+  .nav__link.is-active {
+    border-bottom-color: transparent;
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 6px;
+  }
+  /* A thumb wide, with the "~" at its left so it sits next to the "cd" it
+     belongs to rather than adrift in the middle of its own square. */
   .nav__list li:first-child .nav__link {
-    justify-content: center;
     min-width: 44px;
   }
 }

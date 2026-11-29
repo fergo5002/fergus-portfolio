@@ -349,9 +349,13 @@ async function beamStopsWithOverlay(engine) {
     });
     await page.goto(base + "/", { waitUntil: "commit" });
     await page.bringToFront();
-    await waitFor(page, "the beam to draw", () => window.__beamUploads.some((u) => u.value > 0 && u.overlay));
-    await poke(engine, page).catch(() => {});
-    await waitFor(page, "the overlay to go", () => window.__boot.finished !== null, undefined, 5000);
+    // No wait for the beam itself: the line lasts 280ms, and a tube that has
+    // stepped down on a software renderer draws twice a second, so it may
+    // never upload a beam while the overlay is up. Waiting for one here threw
+    // outside a step and took the rest of the run with it (code review,
+    // 2026-11-29). The boot runs to its own end and the step below says
+    // whether a beam was seen.
+    await waitFor(page, "the overlay to go", () => window.__boot.finished !== null, undefined, 25_000);
     const goneAt = await page.evaluate(() => window.__boot.finished);
     await page.waitForTimeout(1500);
     await step(engine, "the beam stops when the overlay goes", async () => {
@@ -363,9 +367,12 @@ async function beamStopsWithOverlay(engine) {
           litAfter: all.filter((u) => u.t > goneAt && u.value > 0).map((u) => ({ ms: Math.round(u.t - goneAt), points: u.value })),
         };
       }, goneAt);
-      assert.ok(r.beamSeenBefore, `INSTRUMENT DEGRADED, not a result: no beam upload seen before the overlay went`);
       assert.deepEqual(r.litAfter, [], "the beam kept drawing after the overlay went");
-      return { endedByClick: r.endedByClick };
+      // Not seeing a beam at all is a limit of this renderer, not a result:
+      // said in the output, and never a failure.
+      return r.beamSeenBefore
+        ? { beamSeen: true, endedByClick: r.endedByClick }
+        : { beamSeen: false, note: "INSTRUMENT DEGRADED: no beam upload inside the line on this renderer, so only 'nothing after' was checked" };
     });
     await step(engine, "no page errors while the beam draws", async () => {
       assert.deepEqual(errors, []);

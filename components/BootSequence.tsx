@@ -58,9 +58,8 @@ export default function BootSequence({ children }: { children: React.ReactNode }
   // would restrike the tube mid-sequence.
   const finishRef = useRef<() => void>(() => {});
   // Unsubscribes the sequence from the frame clock. `finish()` calls it first:
-  // left running, the timeline carried on behind the revealed page, tracing
-  // the mark into the phosphor after a skip and throwing the mode switch's
-  // relay after one made earlier.
+  // left running, the timeline carried on behind the revealed page and the
+  // beam kept writing its line into the phosphor after a click had ended it.
   const stopFrames = useRef<() => void>(() => {});
   const lineRef = useRef<HTMLDivElement>(null);
   const coverRef = useRef<HTMLDivElement>(null);
@@ -159,6 +158,12 @@ export default function BootSequence({ children }: { children: React.ReactNode }
     });
     stopFrames.current = unsubscribe;
 
+    // A key ends it as a click does. On the document, because the overlay
+    // holds nothing focusable and the page under it is hidden, so a keydown
+    // lands on the body and never passes through the overlay.
+    const onKey = () => finishRef.current();
+    document.addEventListener("keydown", onKey);
+
     // Covers the case disarming the inline failsafe opens up: this component
     // mounted, took ownership of the reveal, and then stalled part-way (no
     // frames at all: a tab that never comes back, a main thread that never
@@ -173,6 +178,7 @@ export default function BootSequence({ children }: { children: React.ReactNode }
 
     return () => {
       unsubscribe();
+      document.removeEventListener("keydown", onKey);
       window.clearTimeout(strike);
       window.clearTimeout(watchdog);
       window.clearTimeout(handoff);
@@ -264,7 +270,6 @@ export default function BootSequence({ children }: { children: React.ReactNode }
           role="status"
           aria-label="Switching on"
           onClick={finish}
-          onKeyDown={finish}
         >
           <div ref={lineRef} className="boot__line" aria-hidden="true" />
           <div ref={coverRef} className="boot__cover" aria-hidden="true" />

@@ -508,6 +508,9 @@ describe("BootSequence is wired to the failsafe", () => {
     expect(src).not.toMatch(/boot__skip|boot__inner|boot__mark/);
     expect(src).toMatch(/className="boot__line"/);
     expect(src).toMatch(/onClick=\{finish\}/);
+    // And a key: on the document, since nothing in the overlay can hold focus.
+    expect(src).toMatch(/document\.addEventListener\("keydown", onKey\)/);
+    expect(src).toMatch(/document\.removeEventListener\("keydown", onKey\)/);
     expect(src).toMatch(/publish\(lineRef\.current, "--line", snap\.line\)/);
   });
 

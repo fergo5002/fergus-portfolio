@@ -158,7 +158,15 @@ export default function Nav() {
               onClick={leaveArcadeRoom}
               aria-label={navDoor.leaveLabel}
             >
-              {navDoor.leave}
+              {/* Split like the links, so a phone's "$ cd" prompt is not followed by a second "cd". */}
+              {navDoor.leave.startsWith("cd ") ? (
+                <>
+                  <span className="nav__cd">cd </span>
+                  {navDoor.leave.slice(3)}
+                </>
+              ) : (
+                navDoor.leave
+              )}
             </button>
           </li>
         )}
