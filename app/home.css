@@ -68,7 +68,11 @@
 }
 @media (hover: none) {
   .work-preview__panel { display: none; }
-  .work-preview__peek { display: block; width: 64px; flex: none; margin-left: auto; }
+  /* The logo leads the row (2026-11-29). It used to sit at the right end, which
+     is where the terminal's handle floats, and on a phone's first screen the
+     handle cut the Hatch105 logo in half. With the logos on the left the right
+     end of every row is empty, so the handle has nothing to land on here. */
+  .work-preview__peek { display: block; width: 64px; flex: none; order: -1; margin-right: var(--sp-2); }
   .work-preview__peek img { display: block; width: 64px; height: 40px; object-fit: cover; border: 1px solid var(--green-line); }
   .work-preview__link { width: 100%; font-size: .95rem; }
 }
