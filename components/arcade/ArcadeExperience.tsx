@@ -89,12 +89,20 @@ function Room({ program, onExit }: Props) {
     roomRef.current?.focus({ preventScroll: true });
   }, []);
 
-  useEffect(() => {
-    const html = document.documentElement;
-    // Pathname does not change when Back leaves /contact?meet=coffee for
-    // /contact. History still changes the page underneath this room.
+  // Pathname does not change when Back leaves /contact?meet=coffee for
+  // /contact. History still changes the page underneath this room.
+  //
+  // A layout effect, so the room is listening from the moment it is in the
+  // document. As a passive effect it started listening a beat later, and a
+  // Back in that beat left the room up over the page behind it.
+  useLayoutEffect(() => {
     const onHistory = () => shellStore.dispatch({ type: "close" });
     window.addEventListener("popstate", onHistory);
+    return () => window.removeEventListener("popstate", onHistory);
+  }, []);
+
+  useEffect(() => {
+    const html = document.documentElement;
     html.classList.add("arcade-open");
     html.classList.add("arcade-entering");
     shellStore.dispatch({ type: "arcade", phase: "entering" });
@@ -102,7 +110,6 @@ function Room({ program, onExit }: Props) {
     setEjected(false);
     setGravity(false);
     return () => {
-      window.removeEventListener("popstate", onHistory);
       html.classList.remove("arcade-open");
       html.classList.remove("arcade-entering");
       shellStore.dispatch({ type: "arcade", phase: "closed" });

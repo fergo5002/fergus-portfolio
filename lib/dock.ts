@@ -17,3 +17,17 @@ export function dockPhaseFor(current: DockPhase, open: boolean, reducedMotion: b
   if (reducedMotion) return "closed";
   return current === "closed" || current === "closing" ? current : "closing";
 }
+
+/**
+ * Where the window lands when a motion finishes: on the shell's word, read at
+ * that moment, never on the phase the signal was created under.
+ *
+ * The animation's end and the backstop timer both used to say "the opening is
+ * done, so open". Either could arrive just after a close had been queued and
+ * leave the window open for good while the shell said closed; the other way
+ * round left the shell open with no window in it. `current` is taken so the
+ * call site reads as an update, and so a rule that needs it later has it.
+ */
+export function dockSettle(_current: DockPhase, open: boolean): DockPhase {
+  return open ? "open" : "closed";
+}

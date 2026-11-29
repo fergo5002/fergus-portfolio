@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { STARVED_DPR, STARVED_FRAME_MS, WATCHING, tubeDraws, tubeLoad, type TubeLoad } from "@/lib/tube-load";
 import { Mesh, Program, RenderTarget, Renderer, Triangle } from "ogl";
 import { EFFECT_STRENGTH, MAX_FRAME_IMPACTS, THEME_PHOSPHOR } from "@/lib/system";
 import {
@@ -17,6 +18,11 @@ import {
 import type { EjectLayout } from "@/lib/eject";
 import { BEAM_RADIUS, MAX_BEAM_POINTS, clearBeam } from "@/lib/beam";
 import { useSystem } from "./SystemProvider";
+
+// The tube's verdict on this machine (lib/tube-load.ts), kept outside the
+// effect so a rebuilt renderer (the reduced-motion setting toggled) does not
+// start a starved machine at full cost again.
+let convicted = false;
 
 /** The beam's capsule radius as a GLSL float literal: `toFixed` so a round number cannot arrive as an int. */
 const BEAM_R = BEAM_RADIUS.toFixed(4);
@@ -874,13 +880,19 @@ export default function PhosphorScreen() {
 
     let degraded = false;
     let lowFrames = 0;
+    // The blunter step after `degraded`, for a machine the tube is starving.
+    // `lib/tube-load.ts` has the measurement and the rule.
+    let load: TubeLoad = convicted ? { mode: "starved" } : WATCHING;
+    let lastTick = -1;
 
     let lastW = 0;
     let lastH = 0;
+    let resizeForced = false;
     const resize = () => {
       const w = window.innerWidth;
       const h = window.innerHeight;
-      if (isSmall && w === lastW && Math.abs(h - lastH) < 120) return;
+      if (isSmall && w === lastW && Math.abs(h - lastH) < 120 && !resizeForced) return;
+      resizeForced = false;
       lastW = w;
       lastH = h;
       renderer.setSize(w, h);
@@ -903,8 +915,20 @@ export default function PhosphorScreen() {
     resize();
     window.addEventListener("resize", resize, { passive: true });
 
-    const minFrameMs = isSmall ? 1000 / 30 : 0;
+    let minFrameMs = isSmall ? 1000 / 30 : 0;
     let lastDrawn = -Infinity;
+    // Half its own pixel ratio (a quarter of the pixels), two draws a second,
+    // the phone shader. Once, and not undone: a machine the tube starved has
+    // not found a graphics card since.
+    const stepDown = () => {
+      convicted = true;
+      degraded = true;
+      renderer.dpr = targetDpr * STARVED_DPR;
+      minFrameMs = STARVED_FRAME_MS;
+      resizeForced = true;
+      resize();
+    };
+    if (convicted) stepDown();
     const impacts = shared.uImpacts.value as number[];
     /** The ejected monitor's layout for the current viewport, built on first need. */
     let layout: EjectLayout | null = null;
@@ -912,11 +936,22 @@ export default function PhosphorScreen() {
     let offAt = -1;
 
     const draw = (time: number) => {
+      // The page's own frames, counted whether or not the tube draws in them:
+      // that is what the trial in lib/tube-load.ts judges by.
+      const f = frame.current;
+      const was = load.mode;
+      if (lastTick >= 0) load = tubeLoad(load, time - lastTick, time, f.uptimeMs);
+      lastTick = time;
+      if (load.mode === "starved" && was !== "starved") stepDown();
+      if (!tubeDraws(load)) return;
+
       if (time - lastDrawn < minFrameMs) return;
-      const dt = Math.min(64, time - lastDrawn);
+      const gap = time - lastDrawn;
+      // Capped so a tab coming back does not decay everything at once, but a
+      // starved tube's half-second draws decay for the time that really passed.
+      const dt = Math.min(Math.max(64, minFrameMs + 64), gap);
       lastDrawn = time;
 
-      const f = frame.current;
       const s = settingsRef.current;
       const now = performance.now();
 

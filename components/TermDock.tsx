@@ -5,7 +5,7 @@ import type { AnimationEvent, CSSProperties } from "react";
 import { usePathname } from "next/navigation";
 import Terminal from "@/components/Terminal";
 import { INITIAL_SHELL, isShellHotkey, shellStore } from "@/lib/shell";
-import { dockPhaseFor, type DockPhase } from "@/lib/dock";
+import { dockPhaseFor, type DockPhase, dockSettle } from "@/lib/dock";
 import { machineCopy as copy } from "@/content/machine";
 import { profile } from "@/content/profile";
 import { useSystem } from "@/components/system/SystemProvider";
@@ -59,7 +59,7 @@ export default function TermDock() {
   // one that never ends: a tab hidden mid-genie, or a stylesheet that lost it.
   useEffect(() => {
     if (phase !== "opening" && phase !== "closing") return;
-    const timer = window.setTimeout(() => setPhase(phase === "opening" ? "open" : "closed"), 700);
+    const timer = window.setTimeout(() => setPhase((current) => dockSettle(current, shellStore.get().open)), 700);
     return () => window.clearTimeout(timer);
   }, [phase]);
 
@@ -102,8 +102,10 @@ export default function TermDock() {
 
   const onAnimationEnd = (event: AnimationEvent<HTMLDivElement>) => {
     if (event.target !== event.currentTarget) return;
-    if (phase === "opening") setPhase("open");
-    else if (phase === "closing") setPhase("closed");
+    // The shell's word at this moment, not the phase this handler closed
+    // over: a late end of the opening must not reopen a window that has since
+    // been closed. `lib/dock.ts`, `dockSettle`.
+    setPhase((current) => dockSettle(current, shellStore.get().open));
   };
 
   const where = path === "/" ? "~" : `~${path}`;

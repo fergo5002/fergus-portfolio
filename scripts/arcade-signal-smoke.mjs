@@ -45,42 +45,50 @@ export async function moveUntilScored(page, { touch = false, seconds = 45 } = {}
   throw new Error(`signal smoke: moved for ${seconds}s and scored nothing (status points: ${points})`);
 }
 
-/** Stands still and requires the score not to move: the beam is dark. Returns the score it held at. */
-export async function stillScoresNothing(page, { settle = 3000, watch = 5000, steady = 3, cap = 30_000 } = {}) {
-  await page.waitForTimeout(settle);
-  // Then wait until the score has held for `steady` readings a second apart.
-  // Game time here runs at a quarter of wall time or slower, so a shot fired
-  // just before letting go can land after a wall-clock settle (a run on
-  // 2026-09-27 scored one kill, 25 to 50, then held). A beam that really
-  // fires while standing still keeps scoring and never gets steady.
-  const until = Date.now() + cap;
-  let last = await statusPoints(page), held = 0;
-  while (held < steady) {
-    if (Date.now() > until) throw new Error(`signal smoke: still scoring after ${cap / 1000}s of standing still (at ${last}), so the beam fires without a move`);
-    await page.waitForTimeout(1000);
-    const now = await statusPoints(page);
-    held = now === last ? held + 1 : 0;
-    last = now;
-  }
-  // A run that has ended or paused also scores nothing, and would pass for a
-  // dark beam. The watch counts only while the run is in play (code review,
-  // 2026-09-27).
-  const inPlay = () =>
-    page.evaluate(() => document.querySelector(".arcade-play")?.dataset.phase === "play" && !document.querySelector(".arcade-pause"));
-  if (!(await inPlay())) throw new Error("signal smoke: the run was not in play before the still watch, so it proves nothing");
-  const before = await statusPoints(page);
-  await page.waitForTimeout(watch);
-  const after = await statusPoints(page);
-  if (before === null || after === null) throw new Error("signal smoke: the status line has no points to read");
-  if (!(await inPlay())) {
-    const seen = await page.evaluate(() => ({
+/**
+ * Stands still and requires the score not to move: the beam is dark. Returns the score it held at.
+ *
+ * Judged by how long the score held while the run was in play, not by fixed
+ * waits. Until 2026-11-28 this stood still for eleven wall seconds or more,
+ * which a software-rendered page survived only because the game ran in slow
+ * motion there. Once the tube stopped starving the page (lib/tube-load.ts) the
+ * game ran at its real speed in CI, where a still player keeps a full hull for
+ * seven seconds and is dead by eleven (measured), so the old waits outlived
+ * the run. A shot already in flight may still land after letting go (25 to 50,
+ * 2026-09-27); that restarts the hold. A beam that really fires while standing
+ * still keeps scoring and never holds.
+ */
+export async function stillScoresNothing(page, { hold = 8000, enough = 3000, cap = 30_000, poll = 500 } = {}) {
+  const read = () =>
+    page.evaluate(() => ({
       phase: document.querySelector(".arcade-play")?.dataset.phase ?? null,
       paused: !!document.querySelector(".arcade-pause"),
       status: document.querySelector(".arcade-play [role=status], .arcade-play [aria-live]")?.textContent?.trim() ?? null,
       focus: document.activeElement ? `${document.activeElement.tagName}.${document.activeElement.className}` : null,
     }));
-    throw new Error(`signal smoke: the run ended or paused during the still watch, so it proves nothing (${JSON.stringify(seen)})`);
+  const first = await read();
+  // A run that has ended or paused also scores nothing, and would pass for a
+  // dark beam, so only time in play counts (code review, 2026-09-27).
+  if (first.phase !== "play" || first.paused) throw new Error("signal smoke: the run was not in play before the still watch, so it proves nothing");
+  let last = await statusPoints(page);
+  if (last === null) throw new Error("signal smoke: the status line has no points to read");
+  let heldSince = Date.now();
+  const until = heldSince + cap;
+  for (;;) {
+    await page.waitForTimeout(poll);
+    const seen = await read();
+    const held = Date.now() - heldSince;
+    if (seen.paused) throw new Error(`signal smoke: the run paused during the still watch, so it proves nothing (${JSON.stringify(seen)})`);
+    if (seen.phase !== "play") {
+      // Standing still loses in the end. The score having held for long
+      // enough in play before that is the proof; less is not.
+      if (held >= enough) return last;
+      throw new Error(`signal smoke: the run ended ${held} ms into the still watch, too soon to prove anything (${JSON.stringify(seen)})`);
+    }
+    const now = await statusPoints(page);
+    if (now === null) throw new Error("signal smoke: the status line has no points to read");
+    if (now !== last) { last = now; heldSince = Date.now(); }
+    else if (held >= hold) return last;
+    if (Date.now() > until) throw new Error(`signal smoke: still scoring after ${cap / 1000}s of standing still (at ${last}), so the beam fires without a move`);
   }
-  if (after !== before) throw new Error(`signal smoke: standing still scored (${before} to ${after}), so the beam fired without a move`);
-  return after;
 }

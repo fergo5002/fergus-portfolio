@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { ARCADE_HOLD_MS, navDoor, navItems, navShown } from "@/content/nav";
+import { ARCADE_HOLD_MS, holdCompleted, navDoor, navItems, navShown } from "@/content/nav";
 
 /**
  * Source-coupling checks for the nav, in the same spirit as
@@ -33,7 +33,8 @@ describe("the arcade's hidden door: hold fergus@portfolio for three seconds", ()
 
   it("starts on press, and letting go, sliding off or a cancelled gesture all stop it", () => {
     expect(code(nav)).toMatch(/onPointerDown=\{startHold\}/);
-    expect(code(nav)).toMatch(/onPointerUp=\{cancelHold\}/);
+    // Letting go ends the hold, and opens the door if it was held long enough.
+    expect(code(nav)).toMatch(/onPointerUp=\{releaseHold\}/);
     expect(code(nav)).toMatch(/onPointerLeave=\{cancelHold\}/);
     expect(code(nav)).toMatch(/onPointerCancel=\{cancelHold\}/);
     expect(code(nav)).toMatch(/window\.setTimeout\([\s\S]{0,120}openArcade\(\);[\s\S]{0,40}ARCADE_HOLD_MS\)/);
@@ -83,5 +84,30 @@ describe("the active link stays in view on a phone", () => {
   it("moves the list's own scrollLeft rather than scrollIntoView, which can move the page", () => {
     expect(code(nav)).toContain("scrollLeft");
     expect(code(nav)).not.toContain("scrollIntoView");
+  });
+});
+
+/**
+ * 2026-11-28. The door opened on a three-second timer and letting go cancelled
+ * it. On a page that had stalled, the timer and the release were both overdue
+ * and the release ran first: a five-second hold opened nothing. CI's two-core
+ * runner hit it four runs in five.
+ */
+describe("a hold that lasted long enough opens the door, whichever fires first", () => {
+  it("counts a release after the full time as a completed hold", () => {
+    expect(holdCompleted(1000, 1000 + ARCADE_HOLD_MS)).toBe(true);
+    expect(holdCompleted(1000, 6100)).toBe(true);
+  });
+
+  it("does not count a short press, or a release with no hold under way", () => {
+    expect(holdCompleted(1000, 1000 + ARCADE_HOLD_MS - 1)).toBe(false);
+    expect(holdCompleted(null, 99_999)).toBe(false);
+  });
+
+  it("is what the release asks, and sliding off still only cancels", () => {
+    const src = code(nav);
+    expect(src).toMatch(/holdCompleted\(heldSince\.current, event\.timeStamp\)/);
+    expect(src).toMatch(/if \(done\) openArcade\(\);/);
+    expect(src).toMatch(/onPointerLeave=\{cancelHold\}/);
   });
 });

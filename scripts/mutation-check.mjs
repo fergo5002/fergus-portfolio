@@ -741,9 +741,30 @@ const MUTATIONS = [
   {
     name: "nav: letting go no longer cancels the hold",
     file: "components/Nav.tsx",
-    pattern: /onPointerUp=\{cancelHold\}/,
+    pattern: /onPointerUp=\{releaseHold\}/,
     replace: "onPointerUp={undefined}",
     tests: "components/nav.test.ts",
+  },
+  {
+    name: "nav: a full hold released before its timer opens nothing again",
+    file: "components/Nav.tsx",
+    pattern: /if \(done\) openArcade\(\);/,
+    replace: "",
+    tests: "components/nav.test.ts",
+  },
+  {
+    name: "dock: a finished motion settles open whatever the shell says",
+    file: "lib/dock.ts",
+    pattern: /return open \? "open" : "closed";/,
+    replace: 'return "open";',
+    tests: "lib/dock.test.ts",
+  },
+  {
+    name: "tube: convicted without the page recovering",
+    file: "lib/tube-load.ts",
+    pattern: /const recovered = judged >= 6 && next\.slow \* 4 < judged;/,
+    replace: "const recovered = true;",
+    tests: "lib/tube-load.test.ts",
   },
   {
     name: "effects: back to full strength",
