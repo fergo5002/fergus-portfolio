@@ -29,19 +29,29 @@ Read this before changing layout, the nav, tap targets, contrast, any `(hover: n
   the phone check cannot see because it only drives 320 and 390. `app/globals.test.ts` guards
   the split.
 
-## On a phone the nav list scrolls sideways
+## On a phone the whole nav row fits
 
-**On a phone the nav list scrolls sideways** (2026-09-06, Fergus's call over shorter labels or
-a menu). The `ul` scrolls and the fixed bar does not, so the reading-progress line on
-`.nav::after` stays put; the list snaps to a link and `Nav.tsx` scrolls the active one into
-view by writing `scrollLeft`, never `scrollIntoView`. There is deliberately no fade at the
-trailing edge: the first version had one and the phone check read the clipped link under it at
-1.23:1, which was correct. The cut is the affordance. Since 2026-11-25 `cd arcade` and `cd mcp`
-are off the row; the arcade's door is a three-second press on `fergus@portfolio`, which the phone
-nav now shows for that reason (44px tall, with `user-select` and the touch callout off so a long
-press does not select the name). The door asks the shell to run `cd arcade` through
-`lib/shell-request.ts` (one slot, taken once) and the Terminal in the window runs it on every
-route. The window is opened with `open`, not `toggle`, so one that is already up stays up.
+**On a phone the whole nav row fits** (2026-11-29). Under 680px the prompt reads `$ cd` and each
+link drops its own `cd` (`.nav__cd`, hidden by CSS; the document still says "cd experience"), so
+the row is `$ cd  ~  experience  projects  writing  tools`: 355px, which fits from 360 up and
+spreads into what is spare. `app/globals.test.ts` counts it from the real labels. This replaced
+the list cut at "cd proje" on a 390px screen, which was the first thing a stranger read.
+
+Under 360px the list still scrolls sideways, the way it did everywhere on a phone from 2026-09-06
+(Fergus's call then, over shorter labels or a menu, when the bar held seven links). The `ul`
+scrolls and the fixed bar does not, so the reading-progress line on `.nav::after` stays put; the
+list snaps to a link and `Nav.tsx` scrolls the active one into view by writing `scrollLeft`,
+never `scrollIntoView`. There is deliberately no fade at the trailing edge: the first version had
+one and the phone check read the clipped link under it at 1.23:1, which was correct. Since
+2026-11-25 `cd arcade` and `cd mcp` are off the row; the arcade's door is a three-second press on
+the prompt, which is why it keeps a 44px square on a phone (with `user-select` and the touch
+callout off so a long press does not select it). The door asks the shell to run `cd arcade`
+through `lib/shell-request.ts` (one slot, taken once) and the Terminal in the window runs it on
+every route. The window is opened with `open`, not `toggle`, so one that is already up stays up.
+
+The terminal's handle is solid on a phone, with a ring of the page's dark around it
+(2026-11-29). It floats over whatever scrolls under it; at 94% opacity the Hatch105 logo read
+through it on the home page's first screen and looked like a collision.
 
 ## Wide screens: the page fills and tiles (2026-10-19)
 

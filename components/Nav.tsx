@@ -140,7 +140,11 @@ export default function Nav() {
                   className={`nav__link${active ? " is-active" : ""}`}
                   aria-current={active ? "page" : undefined}
                 >
-                  cd {it.label}
+                  {/* Its own span so a phone can drop it: there the prompt reads
+                      "$ cd" once and the links are its arguments. Still one
+                      contiguous "cd experience" in the document. */}
+                  <span className="nav__cd">cd </span>
+                  {it.label}
                 </Link>
               </Magnetic>
             </li>

@@ -1,6 +1,6 @@
 /**
- * The machine's version, as the BIOS prints it on a cold boot and `help`,
- * `neofetch` and `status` print it in the terminal. Bumped to 6.0 with the
+ * The machine's version, as `help`, `neofetch` and `status` print it in the
+ * terminal (the boot printed it too, until it stopped typing on 2026-11-29). Bumped to 6.0 with the
  * 2026-09 redesign. One place, so the next bump is one line.
  */
 export const SYSTEM_VERSION = "6.0";

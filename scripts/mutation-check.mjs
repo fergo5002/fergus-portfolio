@@ -200,13 +200,6 @@ const MUTATIONS = [
     tests: "components/system/PhosphorScreen.test.ts",
   },
   {
-    name: "phone polish: the phone selects the full desktop boot",
-    file: "lib/boot.ts",
-    pattern: /return env.coarse \|\| env.width < 768 \? PHONE_BOOT : FULL_BOOT;/,
-    replace: "return FULL_BOOT;",
-    tests: "lib/boot.test.ts",
-  },
-  {
     name: "phone polish: a block already scrolled past is hidden again",
     file: "components/motion/RasterReveal.tsx",
     pattern: /if \(rect.top < window.innerHeight\) \{/,
@@ -2587,16 +2580,9 @@ const MUTATIONS = [
     replace: "  overflow: hidden;\n  transform-origin: 50% 50%;",
     tests: "components/system/eject.test.ts",
   },
-  // ── the boot on the one frame clock, 2026-09-27 ──
-  // Its words, its privacy, its timing and the beam it draws with. Each of
-  // these would still boot, still reveal the page and still pass a glance.
-  {
-    name: "boot: the boot mounts the retired venture again",
-    file: "lib/boot.ts",
-    pattern: /"mounting   \/usr\/tighsauna ............. OK"/,
-    replace: '"mounting   /usr/presterly ............. OK"',
-    tests: "lib/boot.test.ts",
-  },
+  // ── the boot on the one frame clock, 2026-09-27; a television since 2026-11-29 ──
+  // Its timing, its line and the beam it draws with. Each of these would still
+  // boot, still reveal the page and still pass a glance.
   {
     name: "eject: a knob tap wraps past its last detent again",
     file: "components/system/EjectHardware.tsx",
@@ -2647,31 +2633,40 @@ const MUTATIONS = [
     tests: "lib/mcp-console.test.ts",
   },
   {
-    name: "boot: finish() leaves the frame callback running, so a skip mid-trace keeps drawing the mark",
+    name: "boot: finish() leaves the frame callback running, so a click part-way keeps drawing the line",
     file: "components/BootSequence.tsx",
     pattern: /finishedRef\.current = true;\r?\n(\s*)stopFrames\.current\(\);/,
     replace: "finishedRef.current = true;",
     tests: "lib/boot.test.ts",
   },
   {
-    name: "boot: PRIVACY: the boot overlay drops ph-no-capture, so autocapture can lift the visitor's readings",
+    name: "boot: PRIVACY: the boot overlay drops ph-no-capture, so autocapture can record a click on it",
     file: "components/BootSequence.tsx",
     pattern: /className="boot ph-no-capture"/,
     replace: 'className="boot"',
     tests: "lib/boot.test.ts",
   },
   {
-    name: "boot: the watchdog is shortened below the full boot's floor and cuts healthy boots short",
+    // 400ms, under the 460ms floor. The old 7000 now clears the floor twice
+    // over and would survive, which is right: it would not cut a boot short.
+    name: "boot: the watchdog is shortened below the boot's floor and cuts healthy boots short",
     file: "lib/boot.ts",
     pattern: /export const BOOT_WATCHDOG_MS = 20_000;/,
-    replace: "export const BOOT_WATCHDOG_MS = 7000;",
+    replace: "export const BOOT_WATCHDOG_MS = 400;",
     tests: "lib/boot.test.ts",
   },
   {
-    name: "boot: the phone boot outgrows the length Fergus approved",
+    name: "boot: the boot grows back to seconds",
     file: "lib/boot.ts",
-    pattern: /  traceMs: 600,/,
-    replace: "  traceMs: 900,",
+    pattern: /  lineMs: 280,/,
+    replace: "  lineMs: 2800,",
+    tests: "lib/boot.test.ts",
+  },
+  {
+    name: "boot: the line crawls out linearly, like a progress bar, instead of snapping out",
+    file: "lib/boot.ts",
+    pattern: /line: 1 - \(1 - t\) \*\* 3,/,
+    replace: "line: t,",
     tests: "lib/boot.test.ts",
   },
   {
@@ -2696,39 +2691,11 @@ const MUTATIONS = [
     tests: "lib/boot.test.ts",
   },
   {
-    name: "boot: the page's power-on fades in again, leaving black between the fold and the page",
+    name: "boot: the page's power-on fades in again, leaving black between the line and the page",
     file: "app/globals.css",
     pattern: /(@keyframes power-on \{\s*0% \{\s*transform: scaleY\(0\.004\);\s*filter: brightness\(3\.2\);\s*opacity: )1;/,
     replace: "$10;",
     tests: "app/globals.test.ts",
-  },
-  {
-    name: "boot: one cache for every element, so the fold line never receives --collapse",
-    file: "components/BootSequence.tsx",
-    pattern: /let seen = published\.get\(el\);/,
-    replace: "let seen = published.get(document.documentElement);",
-    tests: "lib/boot.test.ts",
-  },
-  {
-    name: "boot: the POST prints a refresh rate from a handful of frames",
-    file: "lib/post.ts",
-    pattern: /export const MIN_REFRESH_GAPS = 20;/,
-    replace: "export const MIN_REFRESH_GAPS = 5;",
-    tests: "lib/post.test.ts",
-  },
-  {
-    name: "boot: the POST prints a starved frame rate as the display's refresh rate",
-    file: "lib/post.ts",
-    pattern: /  if \(steady\.length < usable\.length \* 0\.75\) return null;\r?\n/,
-    replace: "",
-    tests: "lib/post.test.ts",
-  },
-  {
-    name: "boot: the POST reads the median gap again and prints 63 Hz for a 60Hz screen",
-    file: "lib/post.ts",
-    pattern: /const hz = 1000 \/ \(steady\.reduce\(\(sum, g\) => sum \+ g, 0\) \/ steady\.length\);/,
-    replace: "const hz = 1000 / median;",
-    tests: "lib/post.test.ts",
   },
   {
     name: "boot: the mark drifts from the site's icon",
@@ -2775,16 +2742,53 @@ const MUTATIONS = [
   {
     name: "boot: the beam writer overwrites a path the tube has not drawn yet",
     file: "lib/boot-beam.ts",
-    pattern: /if \(\(busy && !continues\) \|\| path\.length > MAX_BEAM_POINTS\) return idle\(w\);/,
-    replace: "if (path.length > MAX_BEAM_POINTS) return idle(w);",
+    pattern: /  if \(env\.pending\.length > 0\) return idle;\r?\n/,
+    replace: "",
     tests: "lib/boot-beam.test.ts",
   },
   {
-    name: "boot: the beam lights the move between strokes when one slow frame spans it",
+    name: "boot: the beam keeps drawing the line after the boot is done",
     file: "lib/boot-beam.ts",
-    pattern: /const run = runs\[0\];\r?\n    const pts = run\.pts\.map\(toView\);/,
-    replace: "const run = { ...runs[0], pts: runs.flatMap((r) => r.pts), to: runs[runs.length - 1].to };\n    const pts = run.pts.map(toView);",
+    pattern: /if \(snap\.phase !== "line" \|\| snap\.line <= 0\) return idle;/,
+    replace: "if (snap.line <= 0) return idle;",
     tests: "lib/boot-beam.test.ts",
+  },
+  {
+    name: "boot: the skip button comes back",
+    file: "components/BootSequence.tsx",
+    pattern: /(<div ref=\{coverRef\} className="boot__cover" aria-hidden="true" \/>)/,
+    replace: '$1\n          <button type="button" className="boot__skip" onClick={finish}>\n            skip &gt;\n          </button>',
+    tests: "lib/boot.test.ts",
+  },
+  {
+    name: "boot: the BIOS text styling comes back",
+    file: "components/boot.css",
+    pattern: /(\.boot__cover \{)/,
+    replace: ".boot__inner {\n  position: absolute;\n  inset: 0;\n}\n\n$1",
+    tests: "app/globals.test.ts",
+  },
+  // ── the phone nav, the whole row on one screen (2026-11-29) ──
+  {
+    // 10px a side: the five links then need 402px, which no longer fits 360.
+    name: "phone nav: the links' padding grows and the row stops fitting a 360px phone",
+    file: "app/globals.css",
+    pattern: /(\.nav__link \{\r?\n    )padding: 0 4px;/,
+    replace: "$1padding: 0 10px;",
+    tests: "app/globals.test.ts",
+  },
+  {
+    name: "phone nav: the one-character home link shrinks below a thumb's width",
+    file: "app/globals.css",
+    pattern: /(\.nav__list li:first-child \.nav__link \{\r?\n    justify-content: center;\r?\n    )min-width: 44px;/,
+    replace: "$1min-width: 32px;",
+    tests: "app/globals.test.ts",
+  },
+  {
+    name: "phone nav: the links say cd again, so the row is twice as long",
+    file: "app/globals.css",
+    pattern: /  \.nav__user,\r?\n  \.nav__cd \{\r?\n    display: none;/,
+    replace: "  .nav__user {\n    display: none;",
+    tests: "app/globals.test.ts",
   },
 ];
 

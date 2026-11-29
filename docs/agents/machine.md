@@ -78,11 +78,17 @@ the title text from navigation start: one entry, not a flip to glyphs at 2.5 sec
 
 ## The boot
 
-**Two boots.** `lib/boot.ts` carries `FULL_BOOT` (about 7.3 seconds) and `PHONE_BOOT` (one head
-line, three device lines, no memory test, about 3.8 seconds, inside the 3.2 to 3.9 second window
-Fergus approved on 2026-09-13), and `pickBootProfile` chooses by coarse pointer or width under
-768. `BOOT_FLOOR_MS` is the full profile's floor. The ownership rules below are untouched by
-this: both profiles boot the same way, one is shorter.
+**The boot is a television switching on** (2026-11-29, Fergus: "shorter and like a TV opening
+... how those TVs used to open in the middle and just opened up"). `lib/boot.ts` carries one
+profile, `BOOT`: the tube is off for `strikeMs` (180), a line strikes as a dot in the middle of
+the glass and snaps out to the page column's edges over `lineMs` (280), and `BootSequence` hands
+over so the page opens out of that line (`POWER_ON_MS`, 620, the `power-on` keyframes in
+`globals.css`). About a second from black to a readable page, the same on a phone and a desktop.
+Until then it was a BIOS, 7.3 seconds on a desktop and 3.8 on a phone: typed header and device
+lines, a memory test, a read-out of the visitor's own machine (`lib/post.ts`, deleted), the beam
+tracing the mark, and a skip button. All of that is gone; a click or a key still ends the line
+early. `lib/boot.test.ts` holds the floor under half a second and the whole opening under 1.2.
+The ownership rules below are untouched by this.
 
 **`booting` hides the whole site, so exactly one thing may own clearing it at any moment.** The
 ownership table is in `lib/boot.ts` and it is four rows, not two. Read it before touching the boot
@@ -97,7 +103,7 @@ path. Two rules came out of getting it wrong, both of which shipped:
   `BOOT_FLOOR_MS` is deliberately not an input to it.
 - **Disarming a safety net means inheriting every path it covered.** `BootSequence` disarms the
   failsafe on mount and must re-arm it on unmount. Without that, clicking any nav link while the
-  BIOS is typing unmounts `BootSequence` (it lives in `app/page.tsx`) and leaves the entire site
+  line is striking unmounts `BootSequence` (it lives in `app/page.tsx`) and leaves the entire site
   `visibility: hidden` until a hard reload.
 
 `lib/boot.test.ts` executes the real inline script against a stub DOM. Its `BootSequence` greps are
@@ -136,16 +142,12 @@ brought with it:
   in the phone job; `scripts/phone-check.mjs` reads any 4xx document as a broken asset, so the
   page stays out of it.
 - **The boot is a timeline on the one frame clock** (2026-09-27). `bootTimeline(profile, ms)` in
-  `lib/boot.ts` is a pure function of elapsed time, so a slow machine lands the same words at the
-  same moments in fewer frames and a returning tab catches up; `BootSequence` writes it through
-  refs and never starts a loop of its own. It mounts `/usr/tighsauna`; `presterly` must never
-  come back (`lib/boot.test.ts`). The POST reads the visitor's own machine (`lib/post.ts`: cores,
-  display, refresh rate from frame gaps, locale and zone), client-only, never stored or sent, and
-  the overlay carries `ph-no-capture` so autocapture cannot lift those readings off a skip click.
-  `scripts/boot-check.mjs` proves that with a forced core count and time zone searched for in
-  every `/ingest` body (a local run: it needs a build with a PostHog key). `finish()` unsubscribes
-  from the frame clock before anything else: left running, the timeline carried on behind the
-  revealed page and a skip mid-trace kept drawing the mark for 600ms.
+  `lib/boot.ts` is a pure function of elapsed time, so a slow machine lands the same line at the
+  same moment in fewer frames and a returning tab catches up; `BootSequence` writes it through
+  CSS variables and never starts a loop of its own. `finish()` unsubscribes from the frame clock
+  before anything else: left running, the timeline carried on behind the revealed page. Since
+  2026-11-29 the timeline is three phases (off, line, done) and the boot reads nothing about the
+  visitor; `scripts/boot-check.mjs` drives it in a real browser.
 - **The beam hook: drawing with the gun, not the page** (`lib/beam.ts`). The frame carries a
   polyline (`beamPts`, `beamCount`, `beamGain`); the sim pass deposits a capsule of energy around
   it (never burn-in) and clears it. A writer extends a path the tube has not drawn yet and never
@@ -153,7 +155,7 @@ brought with it:
   30 and 165 frames a second. Measure brightness with `gl.readPixels`, never by eye. To see the
   beam from a browser check, watch `uBeamGain` uploads, not `uBeamCount`: ogl uploads a uniform
   only when it changes, and a writer that always sends full strokes leaves the count unchanged.
-  The boot's mark and the screensaver both draw through it.
+  The boot's line and the screensaver both draw through it.
 - **Eject is a monitor you can operate** (2026-09-27). `lib/eject.ts` is still the one geometry:
   it lays out the case, chin and hardware, the shader takes it as uniforms and `EjectHardware`
   places its real DOM controls from the same function, so they agree by construction;

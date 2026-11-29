@@ -1,8 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { SYSTEM_VERSION } from "@/content/machine";
-import { typingDuration } from "@/lib/arcade/bios";
 import {
   BOOTING_CLASS,
   BOOT_FAILSAFE_HANDLE,
@@ -11,9 +9,6 @@ import {
   BOOT_PHASES,
   BOOT_REARM_MS,
   BOOT_WATCHDOG_MS,
-  DEVICE_LINES,
-  HEAD_LINES,
-  MEMORY_K,
   SESSION_KEY,
   SETTINGS_KEY,
   STRIKE_FADE_MS,
@@ -22,12 +17,11 @@ import {
   bootPhases,
   bootTimeline,
   disarmBootFailsafe,
-  FULL_BOOT,
-  PHONE_BOOT,
+  BOOT,
+  POWER_ON_MS,
   bootFloorMs,
-  pickBootProfile,
 } from "./boot";
-import type { BootProfile, BootSnapshot } from "./boot";
+import type { BootSnapshot } from "./boot";
 
 /**
  * Runs the real inline script against a stub DOM.
@@ -149,26 +143,22 @@ function block(source: string, opener: string): string {
 /**
  * The sequence as a pure function of elapsed time.
  *
- * It used to be a chain of about 430 `setTimeout` ticks plus two rAF loops of
- * its own. Measured on 2026-09-27 against production in headless Chromium with
- * software WebGL: the header had typed 52 characters after nine seconds, one a
- * second or so, because every tick waited behind a 150ms shader frame. With a
- * real GPU the same page booted in about eight. A timeline read off the one
- * frame clock lands the same words at the same moment on both, and a tab that
- * comes back from the background catches up instead of crawling.
+ * Until 2026-11-29 this was seven seconds of BIOS: a header, a memory test, a
+ * read-out of the visitor's machine, device lines and the beam tracing the
+ * mark. Fergus asked for a television instead: the tube strikes a line across
+ * the middle and the picture opens out of it. What is left is three phases,
+ * still read off the one frame clock, so a slow machine lands the same line at
+ * the same moment in fewer frames.
  */
 describe("bootTimeline", () => {
-  const PROFILES: [string, BootProfile][] = [["full", FULL_BOOT], ["phone", PHONE_BOOT]];
   /** The fields that must never go backwards. `phase` is covered by `step`. */
-  const FORWARD: (keyof BootSnapshot)[] = [
-    "step", "headChars", "memoryK", "postMs", "deviceChars", "trace", "collapse",
-  ];
+  const FORWARD: (keyof BootSnapshot)[] = ["step", "line"];
 
-  it.each(PROFILES)("only ever moves forward (%s)", (_name, profile) => {
-    const floor = bootFloorMs(profile);
-    let prev = bootTimeline(profile, -50);
+  it("only ever moves forward", () => {
+    const floor = bootFloorMs(BOOT);
+    let prev = bootTimeline(BOOT, -50);
     for (let e = -49; e <= floor + 300; e++) {
-      const next = bootTimeline(profile, e);
+      const next = bootTimeline(BOOT, e);
       for (const key of FORWARD) {
         expect(next[key] as number, `${key} at ${e}ms`).toBeGreaterThanOrEqual(prev[key] as number);
       }
@@ -177,113 +167,91 @@ describe("bootTimeline", () => {
     }
   });
 
-  it.each(PROFILES)("finishes exactly at the profile's floor (%s)", (_name, profile) => {
-    const floor = bootFloorMs(profile);
-    expect(bootTimeline(profile, floor - 1).done).toBe(false);
-    expect(bootTimeline(profile, floor - 1).phase).toBe("collapse");
-    expect(bootTimeline(profile, floor).done).toBe(true);
-    expect(bootTimeline(profile, floor).phase).toBe("done");
+  it("finishes exactly at the floor", () => {
+    const floor = bootFloorMs(BOOT);
+    expect(bootTimeline(BOOT, floor - 1).done).toBe(false);
+    expect(bootTimeline(BOOT, floor - 1).phase).toBe("line");
+    expect(bootTimeline(BOOT, floor).done).toBe(true);
+    expect(bootTimeline(BOOT, floor).phase).toBe("done");
     // And stays there, however late the frame that notices.
-    expect(bootTimeline(profile, floor + 60_000).done).toBe(true);
+    expect(bootTimeline(BOOT, floor + 60_000).done).toBe(true);
   });
 
-  it.each(PROFILES)("visits every phase in order and nothing twice (%s)", (_name, profile) => {
+  it("is off, then a line, then done, and nothing else", () => {
     const seen: string[] = [];
-    for (let e = 0; e <= bootFloorMs(profile); e++) {
-      const { phase } = bootTimeline(profile, e);
+    for (let e = 0; e <= bootFloorMs(BOOT); e++) {
+      const { phase } = bootTimeline(BOOT, e);
       if (seen[seen.length - 1] !== phase) seen.push(phase);
     }
-    // A zero-length phase (the phone has no memory test) is simply skipped.
-    const expected = BOOT_PHASES.filter((p) => {
-      const span = bootPhases(profile).find((s) => s.phase === p);
-      return p === "done" || (span && span.end > span.start);
-    });
-    expect(seen).toEqual(expected);
+    expect(seen).toEqual(["off", "line", "done"]);
+    expect([...BOOT_PHASES]).toEqual(["off", "line", "done"]);
+    expect(bootPhases(BOOT).map((span) => span.phase)).toEqual(["off", "line", "done"]);
   });
 
-  it.each(PROFILES)("has typed every line, counted all memory and drawn the whole mark by the end (%s)", (_name, profile) => {
-    const end = bootTimeline(profile, bootFloorMs(profile));
-    expect(end.headChars).toBe(profile.headLines.join("").length);
-    expect(end.deviceChars).toBe(profile.deviceLines.join("").length);
-    expect(end.memoryK).toBe(profile.memoryMs > 0 ? MEMORY_K : 0);
-    expect(end.postMs).toBe(profile.postMs);
-    expect(end.trace).toBe(1);
-    expect(end.collapse).toBe(1);
+  it("starts the line as a dot and has it right across by the end", () => {
+    expect(bootTimeline(BOOT, 0).line).toBe(0);
+    expect(bootTimeline(BOOT, BOOT.strikeMs).line).toBe(0);
+    expect(bootTimeline(BOOT, bootFloorMs(BOOT)).line).toBe(1);
+    expect(bootTimeline(BOOT, 60_000).line).toBe(1);
   });
 
-  it("types from the arcade BIOS helpers rather than a copy of them", () => {
-    // Elapsed-time typing already exists in lib/arcade/bios.ts. The head phase
-    // lasts exactly as long as that module says its lines take to type.
-    const head = bootPhases(FULL_BOOT).find((s) => s.phase === "head")!;
-    expect(head.end - head.start).toBe(
-      typingDuration(FULL_BOOT.headLines, FULL_BOOT.headSpeedMs, FULL_BOOT.headHoldMs),
-    );
-    const src = readFileSync(join(process.cwd(), "lib", "boot.ts"), "utf8");
-    expect(src).toMatch(/from "@\/lib\/arcade\/bios"/);
-    expect(src).not.toMatch(/function typedCount|function typedText/);
+  it("snaps the line out rather than crawling it: most of the width in the first half", () => {
+    // Deflection coming up is not a progress bar. The line is most of the way
+    // across in the first half of its time and settles into the edges.
+    const half = bootTimeline(BOOT, BOOT.strikeMs + BOOT.lineMs / 2).line;
+    expect(half).toBeGreaterThan(0.8);
+    expect(half).toBeLessThan(1);
   });
 
   it("keeps the tube dark until the strike, then lets the line through", () => {
     // Genuinely off: the cover is up for the whole of `off` and gone once the
     // strike has faded in.
-    expect(bootTimeline(FULL_BOOT, 0).cover).toBe(1);
-    expect(bootTimeline(FULL_BOOT, FULL_BOOT.strikeMs - 1).cover).toBe(1);
-    expect(bootTimeline(FULL_BOOT, FULL_BOOT.strikeMs + STRIKE_FADE_MS).cover).toBe(0);
+    expect(bootTimeline(BOOT, 0).cover).toBe(1);
+    expect(bootTimeline(BOOT, BOOT.strikeMs - 1).cover).toBe(1);
+    expect(bootTimeline(BOOT, BOOT.strikeMs + STRIKE_FADE_MS).cover).toBe(0);
+    expect(bootTimeline(BOOT, bootFloorMs(BOOT)).cover).toBe(0);
   });
 
-  it("blanks the screen for the mode switch and nowhere else after the strike", () => {
-    const phases = bootPhases(FULL_BOOT);
-    const sw = phases.find((s) => s.phase === "switch")!;
-    expect(bootTimeline(FULL_BOOT, sw.start).cover).toBe(1);
-    expect(bootTimeline(FULL_BOOT, sw.end - 1).cover).toBe(1);
-    for (const span of phases) {
-      if (span.phase === "off" || span.phase === "switch" || span.phase === "head") continue;
-      if (span.end <= span.start) continue;
-      expect(bootTimeline(FULL_BOOT, span.start).cover, span.phase).toBe(0);
-    }
+  it("types nothing: the BIOS, the POST and the mark are gone from the module", () => {
+    const src = readFileSync(join(process.cwd(), "lib", "boot.ts"), "utf8");
+    expect(src).not.toMatch(/HEAD_LINES|DEVICE_LINES|typedCount|PHONE_BOOT|FULL_BOOT|pickBootProfile/);
+    expect(existsSync(join(process.cwd(), "lib", "post.ts"))).toBe(false);
   });
 });
 
 describe("the boot timings", () => {
   it("keeps the floor honest", () => {
-    // Not a magic number: recomputed from the parts so a change to any timing
-    // constant shows up here too.
-    const p = FULL_BOOT;
-    expect(BOOT_FLOOR_MS).toBe(
-      p.strikeMs +
-        typingDuration(p.headLines, p.headSpeedMs, p.headHoldMs) +
-        p.memoryMs +
-        p.postMs +
-        typingDuration(p.deviceLines, p.deviceSpeedMs, p.deviceHoldMs) +
-        p.punchlineMs +
-        p.switchMs +
-        p.traceMs +
-        p.readyMs +
-        p.collapseMs,
-    );
+    // Not a magic number: recomputed from the parts so a change to either
+    // timing shows up here too.
+    expect(BOOT_FLOOR_MS).toBe(BOOT.strikeMs + BOOT.lineMs);
+    expect(bootFloorMs(BOOT)).toBe(BOOT_FLOOR_MS);
   });
 
-  it("outlasts both floors with the watchdog, by a margin a slow machine can use", () => {
+  it("has the page fully open in about a second (Fergus, 2026-11-29: shorter, a lot faster)", () => {
+    // The old boot hid the page for 7.3 seconds on a desktop and 3.8 on a
+    // phone. This one is the line and then the page opening out of it.
+    expect(BOOT_FLOOR_MS).toBeLessThanOrEqual(500);
+    expect(BOOT_FLOOR_MS + POWER_ON_MS).toBeLessThanOrEqual(1200);
+    // Long enough to be seen at all: a line that lasts three frames is a flash.
+    expect(BOOT.lineMs).toBeGreaterThanOrEqual(200);
+  });
+
+  it("opens the page for as long as the stylesheet's power-on runs", () => {
+    const css = readFileSync(join(process.cwd(), "app", "globals.css"), "utf8");
+    expect(css).toContain(`animation: power-on ${POWER_ON_MS}ms`);
+  });
+
+  it("outlasts the floor with the watchdog, by a margin a slow machine can use", () => {
     // The watchdog is the one timer that can cut a live sequence short. It must
-    // never be the thing that ends a healthy boot on either profile.
-    for (const profile of [FULL_BOOT, PHONE_BOOT]) {
-      expect(BOOT_WATCHDOG_MS).toBeGreaterThan(bootFloorMs(profile) * 2);
-    }
+    // never be the thing that ends a healthy boot.
+    expect(BOOT_WATCHDOG_MS).toBeGreaterThan(bootFloorMs(BOOT) * 2);
   });
 
   /**
    * Note what is deliberately NOT asserted here: that the failsafe outlasts the
-   * floor.
-   *
-   * An earlier attempt at this fix did assert that, on the reasoning that the
-   * ceiling should be a second line of defence against truncation. It is not
-   * one. A hidden tab clamps every tick to about a second and stretches the
-   * animation past any ceiling worth having, so the guarantee would be false
-   * exactly when it was needed. Meanwhile every second added to the failsafe is
-   * a second of blank page for a visitor whose JavaScript never arrives.
-   *
-   * Truncation is prevented by ownership, not by arithmetic. That is what the
-   * disarm and re-arm tests below are for.
+   * floor. It happens to, now that the boot is half a second, and it is still
+   * not a constraint: truncation is prevented by ownership, not by arithmetic.
+   * That is what the disarm and re-arm tests below are for.
    */
   it("gives the watchdog the last word on a run that did start", () => {
     expect(BOOT_WATCHDOG_MS).toBeGreaterThan(BOOT_FLOOR_MS);
@@ -512,7 +480,7 @@ describe("BootSequence is wired to the failsafe", () => {
     // two of its own plus about 430 chained timeouts.
     expect(src).toMatch(/onFrame\(\(time\)/);
     expect(src).not.toMatch(/requestAnimationFrame/);
-    expect(src).toMatch(/bootTimeline\(profile, /);
+    expect(src).toMatch(/bootTimeline\(BOOT, /);
   });
 
   it("never sets state from inside the frame callback", () => {
@@ -521,7 +489,7 @@ describe("BootSequence is wired to the failsafe", () => {
     // dropping the overlay, is handed to a timeout rather than made here.
     const at = src.indexOf("onFrame((time)");
     const body = block(src.slice(at), "=>");
-    expect(body.length).toBeGreaterThan(400);
+    expect(body.length).toBeGreaterThan(200);
     expect(body).not.toMatch(/\bset(?!Property|Timeout|Attribute)[A-Z]\w*\(/);
     expect(body).not.toMatch(/documentElement\.style/);
     expect(body).toMatch(/setTimeout\(\(\) => finishRef\.current\(\), 0\)/);
@@ -534,19 +502,19 @@ describe("BootSequence is wired to the failsafe", () => {
     expect(src).toMatch(/if \(!finishedRef\.current\) \{[\s\S]{0,400}bootTarget = 1;[\s\S]{0,80}targetLive = 1;/);
   });
 
-  it("remembers what it published per element, so the mark and the fold line both get --collapse", () => {
-    // A cache keyed by the variable's name alone skipped the fold line's
-    // writes, because the mark had always just written the same value: the
-    // fold stayed invisible on every boot. The paused-clock screenshots in
-    // scripts/boot-check.mjs are what caught it; this pins the shape.
-    expect(src).toMatch(/let seen = published\.get\(el\);/);
-    expect(src).toMatch(/publish\(foldRef\.current, "--collapse", snap\.collapse\)/);
+  it("draws one line and offers no skip: there is nothing left to skip", () => {
+    // A control that can do nothing must not be rendered. The line lasts a
+    // quarter of a second; a click or a key still ends it.
+    expect(src).not.toMatch(/boot__skip|boot__inner|boot__mark/);
+    expect(src).toMatch(/className="boot__line"/);
+    expect(src).toMatch(/onClick=\{finish\}/);
+    expect(src).toMatch(/publish\(lineRef\.current, "--line", snap\.line\)/);
   });
 
   it("keeps the overlay out of PostHog's autocapture", () => {
-    // Autocapture is on. A click that skips the boot lands on text that
-    // includes the visitor's own readings, and ph-no-capture on the overlay is
-    // what stops PostHog lifting that text into an event.
+    // The overlay is costume and a click on it is not an interaction worth an
+    // event. It carried the visitor's own readings until 2026-11-29; the class
+    // stays so nothing drawn here later can be lifted either.
     expect(src).toMatch(/className="boot ph-no-capture"/);
   });
 
@@ -570,17 +538,18 @@ describe("BootSequence is wired to the failsafe", () => {
     );
   });
 
-  it("draws the mark with the beam through lib/beam.ts, and lets go of it", () => {
+  it("draws the line with the beam through lib/beam.ts, and lets go of it", () => {
     expect(src).toMatch(/writeBeam\(frame\.current, /);
     expect(src).toMatch(/clearBeam\(/);
   });
 
-  it("stores and sends none of the readings it takes", () => {
+  it("reads nothing about the visitor, and stores and sends nothing", () => {
     // Client-only, never stored, never sent. The one storage write is the boot
     // marker, and it carries a constant.
     const writes = [...src.matchAll(/(?:local|session)Storage\.setItem\(([^)]*)\)/g)].map((m) => m[1]);
     expect(writes).toEqual(['SESSION_KEY, "1"']);
     expect(src).not.toMatch(/fetch\(|sendBeacon|posthog/);
+    expect(src).not.toMatch(/hardwareConcurrency|deviceMemory|timeZone|navigator\./);
   });
 
   it("brings its own stylesheet and no longer needs the Typewriter", () => {
@@ -598,85 +567,19 @@ describe("BootSequence is wired to the failsafe", () => {
   });
 });
 
-describe("the phone boot (Fergus, 2026-09-06, lengthened 2026-09-13)", () => {
-  // The full sequence is 6.4 seconds of BIOS on a first visit, and on a phone
-  // that is a black screen for longer than most people give a link. Fergus
-  // chose a shorter boot for phones over skipping it. The first version ran at
-  // about two seconds and he said it looked bad, so it is now about three and a
-  // half: still well under the desktop boot, long enough to read as a machine
-  // starting up rather than a flash.
-  it("is a real profile with a floor near three and a half seconds", () => {
-    expect(bootFloorMs(PHONE_BOOT)).toBeLessThan(3900);
-    expect(bootFloorMs(PHONE_BOOT)).toBeGreaterThan(3200);
-  });
-
-  // The reason the two second version looked cheap was not only its length.
-  // Both typewriters ran at 6 and 7 milliseconds a character, which is fast
-  // enough that a line appears whole instead of typing, and a BIOS that appears
-  // is just unstyled text. Slower than the desktop boot is deliberate.
-  it("types slowly enough to be seen typing", () => {
-    expect(PHONE_BOOT.headSpeedMs).toBeGreaterThanOrEqual(12);
-    expect(PHONE_BOOT.deviceSpeedMs).toBeGreaterThanOrEqual(8);
-  });
-
-  // A first line and a last line is not a list. The middle one is what makes
-  // the device block read as a machine working through something.
-  it("keeps a middle to the device list", () => {
-    expect(PHONE_BOOT.deviceLines.length).toBeGreaterThanOrEqual(3);
-    expect(PHONE_BOOT.deviceLines.length).toBeLessThan(DEVICE_LINES.length);
-  });
-
-  it("defines BOOT_FLOOR_MS as the full profile's floor", () => {
-    expect(bootFloorMs(FULL_BOOT)).toBe(BOOT_FLOOR_MS);
-  });
-
-  it("is picked for a coarse pointer or a narrow window, and the full boot otherwise", () => {
-    expect(pickBootProfile({ coarse: true, width: 1440 })).toBe(PHONE_BOOT);
-    expect(pickBootProfile({ coarse: false, width: 390 })).toBe(PHONE_BOOT);
-    expect(pickBootProfile({ coarse: false, width: 1440 })).toBe(FULL_BOOT);
-  });
-
-  it("still types real lines from the same script rather than a different story", () => {
-    for (const line of [...PHONE_BOOT.headLines, ...PHONE_BOOT.deviceLines]) {
-      expect([...HEAD_LINES, ...DEVICE_LINES]).toContain(line);
-    }
-  });
-
-  it("is what BootSequence reads, not the constants", () => {
+describe("one boot for every screen (Fergus, 2026-11-29)", () => {
+  // There were two profiles, because seven seconds was too long for a phone.
+  // Half a second is not, so a phone and a desktop get the same line.
+  it("is what BootSequence reads", () => {
     const source = readFileSync(join(process.cwd(), "components", "BootSequence.tsx"), "utf8");
-    expect(source).toContain("pickBootProfile(");
-    expect(source).not.toMatch(/lines=\{\[\.\.\.HEAD_LINES\]\}/);
-  });
-});
-
-/**
- * Presterly was wound down in August 2026 and Tigh Sauna is the company now.
- * Fergus asked for the mount line to say so (2026-09-27). Every line any
- * profile can type is checked, not just the one that changed, because the
- * retired name reaching a visitor through a different line is the same bug.
- */
-describe("the boot mounts Tigh Sauna, not Presterly (Fergus, 2026-09-27)", () => {
-  const everyLine = [...HEAD_LINES, ...DEVICE_LINES, ...PHONE_BOOT.headLines, ...PHONE_BOOT.deviceLines];
-
-  it("mounts /usr/tighsauna", () => {
-    expect(DEVICE_LINES.some((line) => line.includes("/usr/tighsauna"))).toBe(true);
+    expect(source).toContain("bootTimeline(BOOT, ");
+    expect(source).not.toMatch(/pickBootProfile|pointer: coarse/);
   });
 
-  it("never types the retired name, in any case", () => {
-    for (const line of everyLine) expect(line.toLowerCase()).not.toContain("presterly");
-  });
-
-  it("says it on a phone too, where the old line was never typed", () => {
-    expect(PHONE_BOOT.deviceLines.some((line) => line.includes("/usr/tighsauna"))).toBe(true);
-  });
-
-  it("keeps the leader column: the new line ends where its neighbours do", () => {
-    const tigh = DEVICE_LINES.find((line) => line.includes("/usr/tighsauna"))!;
-    expect(tigh.indexOf(" OK")).toBe(DEVICE_LINES[0].indexOf(" OK"));
-  });
-
-  it("reads the version from the machine's own copy", () => {
-    expect(SYSTEM_VERSION).toBe("6.0");
-    expect(HEAD_LINES[0].startsWith(`FergusOS BIOS v${SYSTEM_VERSION} `)).toBe(true);
+  it("never types the retired name, because it types nothing", () => {
+    for (const file of [["lib", "boot.ts"], ["components", "BootSequence.tsx"]]) {
+      const source = readFileSync(join(process.cwd(), ...file), "utf8");
+      expect(source.toLowerCase()).not.toContain("/usr/presterly");
+    }
   });
 });

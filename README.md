@@ -2,13 +2,13 @@
 
 My website, built as a cathode ray tube that boots. Live at **[fergusoreilly.dev](https://fergusoreilly.dev)**.
 
-<a href="https://fergusoreilly.dev"><img src=".github/readme/boot.gif" alt="FergusOS booting: a green phosphor BIOS lists the visitor's own CPU, memory, display and locale, runs a few joke checks, the beam draws a prompt, and the homepage comes up" width="880"></a>
+<a href="https://fergusoreilly.dev"><img src=".github/readme/boot.gif" alt="FergusOS switching on: a green line strikes across the middle of a dark tube and the homepage opens out of it" width="880"></a>
 
-<sub>Recorded on the live site. The BIOS is reading the machine that's looking at it, which here was a headless browser.</sub>
+<sub>A cold start, recorded in a headless browser.</sub>
 
 It's a portfolio, but it's also a machine you can play with:
 
-- **It boots.** The BIOS reads your own CPU cores, memory, display and locale, then the beam traces the site's mark in one stroke. Leave it idle and the beam draws an oscilloscope figure.
+- **It boots.** The tube strikes a line across the middle and the page opens out of it, the way an old television came on. Leave it idle and the beam draws an oscilloscope figure.
 - **There's a real terminal.** Open it from the bar at the bottom of any page, or use the one under About. `cd`, `ls` and `cat` take you round the site. Then try `neofetch`, `degauss`, `matrix` or `sudo`.
 - **There are useful tools.** No account, no install. Atlas maps a folder or a public GitHub repo. Pocket Redact covers what's private in a PDF or image. Group Lore works out when a group chat talks and who talks most. Relief turns a year of activity into a landscape. Resonance is a four-voice synth with a sixteen-step sequencer.
 - **There's an arcade behind the glass.** Three cabinets, free play, high scores: Dead Signal, Circuit Poker and Kernel Panic.

@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import {
+  MCP_DOCS_URL,
   MCP_ENDPOINT,
   MODERN_PROTOCOL_VERSION,
   LEGACY_FALLBACK_VERSION,
@@ -752,6 +753,41 @@ describe("public/.well-known/mcp.json", () => {
 
   it("says out loud that it is not a ratified standard", () => {
     expect(String(wellKnownDocument().$comment).toLowerCase()).toContain("not");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// The official registry listing (2026-11-29)
+// ---------------------------------------------------------------------------
+
+describe("the MCP registry listing", () => {
+  const listing = JSON.parse(readFileSync(fileURLToPath(new URL("../server.json", import.meta.url)), "utf8"));
+  const proof = readFileSync(fileURLToPath(new URL("../public/.well-known/mcp-registry-auth", import.meta.url)), "utf8");
+
+  it("names the server under the site's own domain, reversed", () => {
+    // The registry ties a `dev.fergusoreilly/` name to whoever can serve the
+    // proof file from fergusoreilly.dev, which is the file below.
+    expect(listing.name).toBe("dev.fergusoreilly/portfolio");
+    expect(listing.name).toMatch(/^[a-zA-Z0-9.-]+\/[a-zA-Z0-9._-]+$/);
+  });
+
+  it("points at the real endpoint and says the same version the server does", () => {
+    expect(listing.remotes).toEqual([{ type: "streamable-http", url: MCP_ENDPOINT }]);
+    expect(listing.version).toBe(SERVER_INFO.version);
+    expect(listing.websiteUrl).toBe(MCP_DOCS_URL);
+  });
+
+  it("keeps the description inside the registry's 100 characters", () => {
+    expect(listing.description.length).toBeGreaterThan(0);
+    expect(listing.description.length).toBeLessThanOrEqual(100);
+  });
+
+  it("serves an ownership proof the registry can parse: one Ed25519 public key, and no private one", () => {
+    // Deleting this file means the next publish is refused. It is a public key
+    // and is committed on purpose; the private half lives in the Keychain.
+    expect(proof).toMatch(/^v=MCPv1; k=ed25519; p=[A-Za-z0-9+/]{43}=\n$/);
+    expect(Buffer.from(proof.trim().split("p=")[1], "base64")).toHaveLength(32);
+    expect(proof).not.toMatch(/PRIVATE/);
   });
 });
 
