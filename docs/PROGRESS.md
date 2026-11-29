@@ -1,3 +1,19 @@
+## 2026-11-29: the boot is a television, and a phone shows the whole nav
+
+Fergus, on the audit's findings: "change the boot-up screen to something shorter and like a TV
+opening (maybe like how those TVs used to open in the middle and just opened up) ... it's a lot
+faster", and change the phone faults.
+
+- [x] The boot is one line and an opening picture: off for 180ms, a line that strikes as a dot
+  and snaps across the page column in 280ms, then the page opens out of it (620ms). It was 7.3
+  seconds of BIOS on a desktop and 3.8 on a phone. The BIOS text, the memory test, the read-out
+  of the visitor's machine (`lib/post.ts`), the mark trace, the second profile and the skip
+  button are deleted. `docs/agents/machine.md`, "The boot".
+- [x] Under 680px the nav reads `$ cd  ~  experience  projects  writing  tools` and fits from
+  360px. It used to cut at "cd proje". `docs/agents/phone-and-wide.md`.
+- [x] The terminal's handle is solid on a phone, so what scrolls under it does not read through.
+  It still floats over the page: a fixed button does.
+
 ## 2026-11-28: the three-month audit, first round of fixes
 
 Fergus asked for a deep look at what is wrong and how to be found. Measured first: Vercel counts

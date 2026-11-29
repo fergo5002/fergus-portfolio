@@ -8,12 +8,12 @@
  * during boot and reveals it again if the boot code never arrives;
  * `components/BootSequence.tsx` is the boot code. The reveal was set to 4000 ms
  * on the stated assumption that four seconds was "longer than the boot
- * animation". The floor is 6418 ms. So on every first visit the site was
+ * animation". The floor was 6418 ms then. So on every first visit the site was
  * unhidden 2.4 seconds early and the landing page appeared underneath a BIOS
  * screen that was still typing. Measured on production before the fix:
  * `booting` went false at 5333 ms with the overlay still mounted.
  *
- * **The fix is not a bigger number.** The sequence is a chain of roughly 430
+ * **The fix is not a bigger number.** The sequence was a chain of roughly 430
  * `setTimeout` ticks, and a browser schedules those however it likes: a hidden
  * tab clamps each one to about a second, which turns a six second animation into
  * a six minute one (measured, not guessed: 955 ms for a requested 11 ms). No
@@ -34,32 +34,13 @@
  * otherwise leave `booting` set with no timer anywhere to clear it, which is a
  * blank page with no recovery short of a reload. It is reached by a plain click:
  * `BootSequence` lives in `app/page.tsx`, so navigating off the landing page
- * while the BIOS is typing unmounts it. A render error in any of the components
+ * while the line is striking unmounts it. A render error in any of the components
  * it wraps does the same, as does an `error.tsx` boundary or Fast Refresh.
  */
-
-import { SYSTEM_VERSION } from "@/content/machine";
-import { typedCount, typingDuration } from "@/lib/arcade/bios";
-
-export const HEAD_LINES = [
-  `FergusOS BIOS v${SYSTEM_VERSION}   (c) 2026 Patrick Fergus O'Reilly`,
-  "CPU: Trinity CS/Business @ 1.1 GHz · 3rd year, 2 cores",
-  "VIDEO: 15.625 kHz phosphor tube · aperture grille · 8 MB",
-] as const;
-
-export const DEVICE_LINES = [
-  "detecting  /dev/ambition .............. OK",
-  "mounting   /usr/tighsauna ............. OK",
-  "loading    personality.dll ............ OK",
-  "calibrating magnetic deflection ....... OK",
-  "arming     gravity well ............... OK",
-  "checking   caffeine reserves .......... LOW",
-] as const;
 
 export const SESSION_KEY = "fergusos_booted";
 export const SETTINGS_KEY = "fergusos_settings";
 export const BOOTING_CLASS = "booting";
-export const MEMORY_K = 65536;
 
 /**
  * How long the black cover takes to lift once the line has struck. A tube's
@@ -68,201 +49,74 @@ export const MEMORY_K = 65536;
  */
 export const STRIKE_FADE_MS = 90;
 
-/** The readings of the visitor's own machine a POST can print. `lib/post.ts` formats them. */
-export type PostField = "cpu" | "memory" | "display" | "locale";
+/**
+ * How long the page takes to open out of the line once the boot hands over:
+ * the `power-on` animation in `app/globals.css`. `lib/boot.test.ts` holds the
+ * two together.
+ */
+export const POWER_ON_MS = 620;
 
 /**
- * Everything that decides how long a boot takes and what it types, as one
- * value, because there are two of them.
+ * The whole boot, as two durations on one clock.
  *
- * The full sequence is several seconds of BIOS, and on a phone that is a black
- * screen for longer than most people give a link. Fergus chose a shorter boot
- * for phones over skipping it (2026-09-06): the same story with fewer lines,
- * the skip button still there. The lines are drawn from the same script rather
- * than written fresh, so the phone tells a shorter version of the same boot,
- * not a different one. It ran at about two seconds until 2026-09-13, when
- * Fergus called it and it went to about three and a half; see `PHONE_BOOT`.
+ * Until 2026-11-29 this was a BIOS: a header, a memory test, a read-out of the
+ * visitor's own machine, six device lines and the beam tracing the site's mark,
+ * 7.3 seconds on a desktop and 3.8 on a phone, with a skip button. Fergus asked
+ * for something shorter, "like a TV opening": the way an old set came on as a
+ * line across the middle and just opened up. So that is all of it now:
  *
- * Since 2026-09-27 every field is a duration on one clock, read by
- * `bootTimeline`, rather than the delay of a timer. In order:
+ *   off .... the tube is genuinely off (`strikeMs`, the one phase a timer runs)
+ *   line ... the line strikes as a dot in the middle of the glass and snaps
+ *            out to the edges of the page column
+ *   done ... `BootSequence` hands over, and the page opens out of that line
+ *            (`POWER_ON_MS`)
  *
- *   off ........ the tube is genuinely off (`strikeMs`, the one phase a timer runs)
- *   head ....... the BIOS header types
- *   memory ..... the memory test counts up (none on a phone)
- *   post ....... the visitor's own machine is read out, one line at a time
- *   devices .... Fergus's device lines, ending on the caffeine punchline
- *   punchline .. a beat to read it
- *   switch ..... the picture drops out, the way a monitor's does when the
- *                mode changes
- *   trace ...... the beam traces the site's mark in one stroke
- *   ready ...... the mark holds
- *   collapse ... it folds to a line, and the page opens out of that line
+ * One profile for every screen. There were two because seven seconds was too
+ * long for a phone; half a second is not.
  */
 export type BootProfile = {
-  readonly headLines: readonly string[];
-  readonly deviceLines: readonly string[];
-  readonly postFields: readonly PostField[];
   readonly strikeMs: number;
-  readonly headSpeedMs: number;
-  /** A pause at the end of each header line, so the eye can land on it. */
-  readonly headHoldMs: number;
-  readonly memoryMs: number;
-  readonly postMs: number;
-  readonly deviceSpeedMs: number;
-  readonly deviceHoldMs: number;
-  readonly punchlineMs: number;
-  readonly switchMs: number;
-  readonly traceMs: number;
-  readonly readyMs: number;
-  readonly collapseMs: number;
+  readonly lineMs: number;
 };
 
-/**
- * About 7.3 seconds, up from 6.4. The second came from the POST reading the
- * visitor's machine and the beam drawing the mark; the loading bar and the
- * handoff pause it replaces gave some of it back. Typing is a touch quicker
- * than the old 11 and 8 milliseconds a character; at 60 frames a second that
- * is still only two or three characters a frame, so a line visibly types.
- */
-export const FULL_BOOT: BootProfile = {
-  headLines: HEAD_LINES,
-  deviceLines: DEVICE_LINES,
-  postFields: ["cpu", "memory", "display", "locale"],
-  strikeMs: 320,
-  headSpeedMs: 10,
-  headHoldMs: 40,
-  memoryMs: 600,
-  postMs: 900,
-  deviceSpeedMs: 7,
-  deviceHoldMs: 30,
-  punchlineMs: 300,
-  switchMs: 150,
-  traceMs: 820,
-  readyMs: 360,
-  collapseMs: 150,
+export const BOOT: BootProfile = {
+  strikeMs: 180,
+  lineMs: 280,
 };
 
-/**
- * Lengthened from about 2.1 seconds to about 3.6 on 2026-09-13. Fergus looked
- * at the two second version on a phone and said it looked bad, which it did,
- * and the reason was not only that it was short. At 6 and 7 milliseconds a
- * character the typewriters were not typing: a line simply appeared, whole, and
- * a BIOS that appears rather than types reads as a flash of unstyled text
- * rather than a machine starting up. So the speeds are now 14 and 9, which is
- * slower than the desktop boot on purpose, and a third device line was added
- * back so the list has a middle rather than a first and last.
- *
- * Reworked on 2026-09-27 inside the same length, about 3.8 seconds, which is
- * the window Fergus approved on 2026-09-13 and `lib/boot.test.ts` holds. The
- * memory test went, to pay for two readings of the visitor's phone and the
- * beam drawing the mark, which are the parts worth the time. The mount line is
- * `/usr/tighsauna` now, so a phone is told what Fergus is building too. Typing
- * stays at the slower speeds, 12 and 8, for the reason above.
- *
- * The floor still sits under `BOOT_FAILSAFE_MS`, which is coincidence and not
- * a constraint: `BootSequence` disarms that timer on mount, so the sequence is
- * not racing it. See the note on `BOOT_FAILSAFE_MS` for why it must not grow to
- * accommodate this.
- */
-export const PHONE_BOOT: BootProfile = {
-  headLines: [HEAD_LINES[0]],
-  deviceLines: [DEVICE_LINES[1], DEVICE_LINES[2], DEVICE_LINES[5]],
-  postFields: ["display", "locale"],
-  strikeMs: 280,
-  headSpeedMs: 12,
-  headHoldMs: 40,
-  memoryMs: 0,
-  postMs: 440,
-  deviceSpeedMs: 8,
-  deviceHoldMs: 25,
-  punchlineMs: 220,
-  switchMs: 130,
-  traceMs: 600,
-  readyMs: 200,
-  collapseMs: 140,
-};
-
-/** Every phase of a boot, in the order they play. `done` is the open-ended last one. */
-export const BOOT_PHASES = [
-  "off",
-  "head",
-  "memory",
-  "post",
-  "devices",
-  "punchline",
-  "switch",
-  "trace",
-  "ready",
-  "collapse",
-  "done",
-] as const;
+/** Every phase of the boot, in the order they play. `done` is the open-ended last one. */
+export const BOOT_PHASES = ["off", "line", "done"] as const;
 export type BootPhase = (typeof BOOT_PHASES)[number];
 export type PhaseSpan = { readonly phase: BootPhase; readonly start: number; readonly end: number };
 
-const spanCache = new WeakMap<BootProfile, readonly PhaseSpan[]>();
-
-/**
- * When each phase starts and ends, in milliseconds from the moment the overlay
- * mounted. A phase of zero length (the phone's memory test) starts and ends at
- * the same instant and is never current.
- */
+/** When each phase starts and ends, in milliseconds from the moment the overlay mounted. */
 export function bootPhases(profile: BootProfile): readonly PhaseSpan[] {
-  const cached = spanCache.get(profile);
-  if (cached) return cached;
-  const lengths: Record<Exclude<BootPhase, "done">, number> = {
-    off: profile.strikeMs,
-    head: typingDuration(profile.headLines, profile.headSpeedMs, profile.headHoldMs),
-    memory: profile.memoryMs,
-    post: profile.postMs,
-    devices: typingDuration(profile.deviceLines, profile.deviceSpeedMs, profile.deviceHoldMs),
-    punchline: profile.punchlineMs,
-    switch: profile.switchMs,
-    trace: profile.traceMs,
-    ready: profile.readyMs,
-    collapse: profile.collapseMs,
-  };
-  let at = 0;
-  const spans: PhaseSpan[] = [];
-  for (const phase of BOOT_PHASES) {
-    if (phase === "done") {
-      spans.push({ phase, start: at, end: Infinity });
-      break;
-    }
-    spans.push({ phase, start: at, end: at + lengths[phase] });
-    at += lengths[phase];
-  }
-  spanCache.set(profile, spans);
-  return spans;
+  const struck = profile.strikeMs;
+  const open = struck + profile.lineMs;
+  return [
+    { phase: "off", start: 0, end: struck },
+    { phase: "line", start: struck, end: open },
+    { phase: "done", start: open, end: Infinity },
+  ];
 }
 
 /**
- * The floor of one profile: the moment `bootTimeline` reports `done`. Every term
- * is a duration the sequence can only reach late, never early: the strike is a
- * timer that can fire late, and the rest is read off a clock that starts when
- * it does.
+ * The floor: the moment `bootTimeline` reports `done`. Both terms are durations
+ * the sequence can only reach late, never early: the strike is a timer that can
+ * fire late, and the line is read off a clock that starts when it does.
  */
 export function bootFloorMs(profile: BootProfile): number {
-  const spans = bootPhases(profile);
-  return spans[spans.length - 1].start;
+  return profile.strikeMs + profile.lineMs;
 }
 
-/** What the screen should show at one instant of a boot. */
+/** What the screen should show at one instant of the boot. */
 export type BootSnapshot = {
   readonly phase: BootPhase;
   /** Index of `phase` in `BOOT_PHASES`. Never decreases. */
   readonly step: number;
-  /** Characters of the header typed so far, for `typedText`. */
-  readonly headChars: number;
-  /** The memory test's count, in K. */
-  readonly memoryK: number;
-  /** Milliseconds into the POST block, clamped to its length. */
-  readonly postMs: number;
-  readonly deviceChars: number;
-  /** 0..1 along the beam's trace of the mark. */
-  readonly trace: number;
-  /** 0..1 through the mark folding to a line. */
-  readonly collapse: number;
-  /** 0..1 opacity of the black cover: the tube off, or the mode switch. Not monotonic. */
+  /** 0..1: how far the line has opened from a dot to the full width. Eased. */
+  readonly line: number;
+  /** 0..1 opacity of the black cover: the tube off. */
   readonly cover: number;
   readonly done: boolean;
 };
@@ -273,64 +127,41 @@ const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
  * The whole sequence as a pure function of elapsed time.
  *
  * `BootSequence` calls this once a frame from the one frame clock and writes the
- * result through refs, so the words on screen are a function of the clock and
- * nothing else. A frame that arrives late catches up rather than falling
- * behind, a tab that comes back from the background lands where it should, and
- * the sequence ends at `bootFloorMs(profile)` on every machine that is drawing
- * frames at all. Every field except `cover` only ever moves forward.
+ * result through CSS variables, so what is on screen is a function of the clock
+ * and nothing else. A frame that arrives late catches up rather than falling
+ * behind, and the sequence ends at `bootFloorMs(profile)` on every machine that
+ * is drawing frames at all.
+ *
+ * The line eases out hard (a cubic): horizontal deflection comes up at once, so
+ * the line is most of the way across in the first half of its time and settles
+ * into the edges. A linear line reads as a progress bar.
  */
 export function bootTimeline(profile: BootProfile, elapsedMs: number): BootSnapshot {
-  const spans = bootPhases(profile);
   const e = Number.isNaN(elapsedMs) ? 0 : Math.max(0, elapsedMs);
-  let step = 0;
-  while (step < spans.length - 1 && e >= spans[step].end) step++;
-
-  const at = (phase: BootPhase) => spans[BOOT_PHASES.indexOf(phase)];
-  const ratio = (phase: BootPhase) => {
-    const s = at(phase);
-    return s.end > s.start ? clamp01((e - s.start) / (s.end - s.start)) : e >= s.end ? 1 : 0;
-  };
-
-  const phase = spans[step].phase;
-  let cover = 0;
-  if (phase === "off" || phase === "switch") cover = 1;
-  else if (e < profile.strikeMs + STRIKE_FADE_MS) cover = 1 - (e - profile.strikeMs) / STRIKE_FADE_MS;
-
+  const floor = bootFloorMs(profile);
+  const step = e < profile.strikeMs ? 0 : e < floor ? 1 : 2;
+  const t = profile.lineMs > 0 ? clamp01((e - profile.strikeMs) / profile.lineMs) : e >= floor ? 1 : 0;
+  const cover = e < profile.strikeMs ? 1 : 1 - (e - profile.strikeMs) / STRIKE_FADE_MS;
   return {
-    phase,
+    phase: BOOT_PHASES[step],
     step,
-    headChars: typedCount(profile.headLines, e - at("head").start, profile.headSpeedMs, profile.headHoldMs),
-    memoryK: profile.memoryMs > 0 ? Math.floor(MEMORY_K * ratio("memory")) : 0,
-    postMs: Math.min(profile.postMs, Math.max(0, e - at("post").start)),
-    deviceChars: typedCount(profile.deviceLines, e - at("devices").start, profile.deviceSpeedMs, profile.deviceHoldMs),
-    trace: ratio("trace"),
-    collapse: ratio("collapse"),
+    line: 1 - (1 - t) ** 3,
     cover: clamp01(cover),
-    done: phase === "done",
+    done: step === 2,
   };
-}
-
-/**
- * Which boot a machine gets. A coarse pointer is a phone or a tablet whatever
- * its width; a narrow window with a mouse is a phone-sized page and gets the
- * phone's patience too. Pure over its argument so it can be tested; the
- * component reads `matchMedia` and `innerWidth` and hands them in.
- */
-export function pickBootProfile(env: { coarse: boolean; width: number }): BootProfile {
-  return env.coarse || env.width < 768 ? PHONE_BOOT : FULL_BOOT;
 }
 
 /**
  * The shortest the sequence can possibly run. A floor, not an estimate: the
- * strike is a timer the browser may run late, and everything after it is read
- * off a clock that starts at the strike, so nothing can land early.
+ * strike is a timer the browser may run late, and the line is read off a clock
+ * that starts at the strike, so nothing can land early.
  *
  * No delay in this file is derived from it. It is recorded because getting it
  * wrong by 2.4 seconds is what caused the bug at the top of this file, and it is
  * asserted against `BOOT_WATCHDOG_MS` in the tests, since the watchdog is the
  * one remaining timer that can cut a live sequence short.
  */
-export const BOOT_FLOOR_MS = bootFloorMs(FULL_BOOT);
+export const BOOT_FLOOR_MS = bootFloorMs(BOOT);
 
 /**
  * How long the inline script waits for `BootSequence` before revealing the page
@@ -361,7 +192,7 @@ export const BOOT_REARM_MS = 1000;
  * Since the sequence is read off the frame clock, "stalled" now means no frames
  * at all: a tab that stays hidden, a main thread that never yields. A slow
  * machine still finishes at the floor, only in fewer frames. So this can stay
- * well clear of both floors, which `lib/boot.test.ts` holds at twice over.
+ * well clear of the floor, which `lib/boot.test.ts` holds at twice over.
  */
 export const BOOT_WATCHDOG_MS = 20_000;
 

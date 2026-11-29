@@ -12,8 +12,8 @@ import { useSystem } from "@/components/system/SystemProvider";
  * uses, and a degauss), then `frame.bootTarget` is driven to zero so the
  * shader collapses the picture to a bright line and goes dark. A different
  * machine strikes back on: `bootTarget` returns to one, the power-on sound
- * plays, and an arcade BIOS types into the opening band, squeezed by the same
- * `--boot-open` variable the site's own boot uses. Then a bar fills and the
+ * plays, and an arcade BIOS types into the opening band, squeezed by the
+ * `--boot-open` variable SystemProvider publishes. Then a bar fills and the
  * gallery is revealed.
  *
  * The short form, for anyone who has been in this page lifetime already, is

@@ -64,7 +64,7 @@ Re-check before any application or outreach push, and never round upward.
   founder", Jun to Aug 2026. The build-challenge ranker was his selection task, but he asked for
   it to stay off the page.
 
-## Three files in `public/` are ownership proofs. Do not delete them.
+## Four files in `public/` are ownership proofs. Do not delete them.
 
 Nothing in the code imports either, which is exactly the shape a later cleanup deletes.
 
@@ -80,6 +80,13 @@ Nothing in the code imports either, which is exactly the shape a later cleanup d
   The file's contents ARE the key, and that is the whole ownership proof, so it is deliberately
   not a secret and is committed on purpose. Rotating it means adding a new file and changing the
   constant in that script.
+
+- **`.well-known/mcp-registry-auth`** is the public half of an Ed25519 key pair (2026-11-29). It
+  proves to the official MCP registry that whoever publishes `dev.fergusoreilly/portfolio` (the
+  listing in `server.json` at the repo root) controls this domain. The private half is in the
+  Keychain as `MCP_REGISTRY_KEY_FERGUSOREILLY_DEV` and is never committed. A new version of the
+  listing is a new `version` in `server.json` and a signed publish; published versions cannot be
+  edited.
 
 **Anything in `public/` is served from the site root and is indexable**, so do not put notes,
 READMEs or working files there. This section exists because the obvious place for the note above

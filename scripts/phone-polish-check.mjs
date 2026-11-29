@@ -84,18 +84,31 @@ async function run(name, engine, device) {
     await page.waitForFunction(() => document.querySelector(".page__title")?.textContent === "projects");
     check("real in-site navigation still enables reveals", await page.locator("main").getAttribute("tabindex"));
 
+    // From 360px up the whole row fits (on a phone the prompt says "$ cd" once
+    // and the links drop theirs), so the last link is on screen before any
+    // scrolling. Under that the list still scrolls sideways, and the last link
+    // must be reachable that way without moving the page.
+    const last = page.locator(".nav__list a").last();
+    const door = page.locator(".nav__link--cmd");
+    const fits = device.viewport.width >= 360;
+    const unscrolled = await last.boundingBox();
     const nav = await page.locator(".nav__list").evaluate(el => {
       const before = window.scrollY;
+      const sizes = { width: el.clientWidth, scrollWidth: el.scrollWidth };
       el.scrollLeft = el.scrollWidth;
-      return { before, width: el.clientWidth, scrollWidth: el.scrollWidth };
+      return { before, ...sizes };
     });
     await page.waitForTimeout(250);
-    const last = page.locator(".nav__list a").last();
     const box = await last.boundingBox();
-    const door = page.locator(".nav__link--cmd");
+    if (fits) {
+      assert(nav.scrollWidth <= nav.width + 1, `the nav scrolls at ${device.viewport.width}px: ${JSON.stringify(nav)}`);
+      assert(unscrolled && unscrolled.x >= -1 && unscrolled.x + unscrolled.width <= device.viewport.width + 1, `the last link is off screen before scrolling: ${JSON.stringify(unscrolled)}`);
+    } else {
+      assert(nav.scrollWidth > nav.width + 1, `the nav no longer scrolls at ${device.viewport.width}px, so this branch tests nothing: ${JSON.stringify(nav)}`);
+    }
     assert(box && box.x >= -1 && box.x + box.width <= device.viewport.width + 1);
     assert.equal(await page.evaluate(() => window.scrollY), nav.before);
-    check("the final nav control is reachable without moving the page", { nav, box });
+    check(fits ? "the whole nav fits without scrolling" : "the final nav control is reachable without moving the page", { nav, unscrolled, box });
 
     await press(page.locator(".term-handle"));
     await page.locator(".shell .term__input").waitFor();
@@ -267,38 +280,38 @@ async function run(name, engine, device) {
     await page.screenshot({ path: join(out, `${name}-home.png`) });
 
     // Observe a real cold boot without skipping or speeding up its timers.
-    // Assert the selected script; record elapsed time rather than pretending
+    // Assert that it came and went; record elapsed time rather than pretending
     // timer scheduling on a busy host is a production performance guarantee.
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await page.evaluate(() => sessionStorage.removeItem("fergusos_booted"));
     await page.addInitScript(() => {
-      window.__polishBoot = { started: null, finished: null, text: "", visibility: [document.visibilityState] };
+      window.__polishBoot = { started: null, finished: null, lineFull: false, visibility: [document.visibilityState] };
       document.addEventListener("visibilitychange", () => window.__polishBoot.visibility.push(document.visibilityState));
       new MutationObserver(() => {
         const state = window.__polishBoot;
         const boot = document.querySelector(".boot");
         if (boot) {
           state.started ??= performance.now();
-          const text = boot.textContent || "";
-          if (text.length > state.text.length) state.text = text;
+          if (Number(document.querySelector(".boot__line")?.style.getPropertyValue("--line")) === 1) state.lineFull = true;
         } else if (state.started !== null && state.finished === null) state.finished = performance.now();
-      }).observe(document, { subtree: true, childList: true, characterData: true });
+      }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ["style"] });
     });
     await page.goto(`${base}/`, { waitUntil: "networkidle" });
     await page.bringToFront();
     await page.waitForFunction(() => window.__polishBoot.finished !== null, null, { timeout: 40_000 });
     const boot = await page.evaluate(() => ({ ...window.__polishBoot, hidden: document.documentElement.classList.contains("booting") }));
+    assert.notEqual(boot.started, null, "the cold boot's overlay never appeared");
     assert.equal(boot.hidden, false);
     const elapsedMs = Math.round(boot.finished - boot.started);
-    const completed = /checking\s+caffeine reserves/.test(boot.text);
-    if (completed) {
-      assert.equal(boot.text.includes("CPU: Trinity"), !device.hasTouch);
-      check("cold boot completes with the phone or desktop script", { elapsedMs, phone: !!device.hasTouch, visibility: boot.visibility });
+    if (elapsedMs < 19_500) {
+      // The line reaching full width is what hands over; anything else ending
+      // a short boot would be a fault.
+      assert.equal(boot.lineFull, true, `the boot ended before its line was full width: ${JSON.stringify(boot)}`);
+      check("cold boot's overlay came and went with the line at full width", { elapsedMs, visibility: boot.visibility });
     } else {
-      // Background timer clamping is explicitly unbounded (lib/boot.ts). A
-      // 20-second watchdog reveal is valid, but must never be reported as a
-      // completed animation or as a timing measurement of the short profile.
-      assert(elapsedMs >= 19_500, `boot ended early: ${JSON.stringify(boot)}`);
+      // A tab that gets no frames (background clamping is unbounded) ends
+      // through the 20-second watchdog. That reveal is valid, but must never
+      // be reported as a completed animation or as a timing of the boot.
       check("stalled cold boot recovers through its watchdog", { elapsedMs, visibility: boot.visibility });
     }
     assert.deepEqual(errors, []);

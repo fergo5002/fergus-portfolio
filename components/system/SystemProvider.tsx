@@ -337,8 +337,9 @@ export default function SystemProvider({ children }: { children: ReactNode }) {
         document.documentElement.style.setProperty("--scroll-p", f.scrollProgress.toFixed(3));
       }
 
-      // The vertical-deflection curve, shared with the shader so the boot text
-      // opens with the picture rather than alongside it. Only published while it
+      // The vertical-deflection curve, shared with the shader so the arcade's
+      // BIOS text and the ejected monitor open with the picture rather than
+      // alongside it (the site's own boot stopped reading it on 2026-11-29). Only published while it
       // is actually moving; a settled machine writes nothing.
       if (f.boot !== publishedBoot) {
         publishedBoot = f.boot;

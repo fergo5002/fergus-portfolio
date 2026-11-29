@@ -498,6 +498,9 @@ html.crt-off body {
 }
 .promptline__user {
   color: var(--green-dim);
+  /* The same step up as `.hero__loc`, for the same reason: axe read the plain
+     token at 4.39:1 here on 2026-11-29. */
+  color: color-mix(in srgb, var(--green-dim) 86%, var(--green));
 }
 .promptline__user::before {
   content: var(--promptline-user);
@@ -665,65 +668,12 @@ html.crt-off body {
      visibility:hidden while .booting. Without this the boot overlay would be
      hidden too and the user would see a blank screen during boot. */
   visibility: visible;
-  /* Transparent, so the tube's own power-on shows through and the BIOS text sits
-     on the phosphor rather than on a flat panel in front of it. The chrome
+  /* Transparent, so the tube's own power-on shows through and the line sits on
+     the phosphor rather than on a flat panel in front of it. The chrome
      underneath is still `visibility: hidden`, so nothing can flash through. */
   background: transparent;
-  color: var(--green);
-  font-size: 0.95rem;
   cursor: pointer;
   overflow: hidden;
-}
-
-/* The text opens with the tube. `--boot-open` is the same curve the shader uses
-   for its vertical deflection, published once per frame by SystemProvider, so
-   the BIOS is squeezed into the expanding band instead of floating over it. */
-.boot__inner {
-  position: absolute;
-  inset: 0;
-  padding: clamp(var(--sp-4), 8vw, 120px) clamp(var(--sp-4), 8vw, 140px);
-  transform-origin: 50% 50%;
-  transform: scaleY(var(--boot-open, 1));
-  will-change: transform;
-}
-/* The BIOS lines are fixed width by design: the dot leaders in
-   `lib/boot.ts` are padded so every device line ends in the same column. On a
-   phone that only works if the whole line fits. Measured at 393px before this
-   rule: the content box was 330px and one character was 9.12px, so 36
-   characters fitted and the longest line is 43. "detecting  /dev/ambition"
-   wrapped, dumping ".............. OK" onto a line of its own, which reads as
-   a broken layout rather than as a machine starting up.
-
-   So below 560px the type is sized from the viewport instead: 44 characters of
-   a 0.6em-advance monospace, which is the longest line plus one to spare, and
-   never larger than it is on the desktop. `app/globals.test.ts` pins the
-   arithmetic, because the failure is invisible in a resized desktop window
-   with a wide enough viewport. */
-@media (max-width: 560px) {
-  .boot {
-    font-size: min(0.95rem, calc((100vw - 3rem) / 26.4));
-  }
-  .boot__inner {
-    padding: clamp(var(--sp-4), 8vw, 120px) var(--sp-4);
-  }
-}
-
-.boot__skip {
-  position: absolute;
-  bottom: var(--sp-5);
-  right: var(--sp-5);
-  background: transparent;
-  border: 1px solid var(--green-line);
-  color: var(--green-dim);
-  font-family: inherit;
-  font-size: 0.8rem;
-  padding: var(--sp-1) var(--sp-3);
-  border-radius: 4px;
-  cursor: pointer;
-}
-.boot__skip:hover {
-  color: var(--green);
-  border-color: var(--green);
 }
 
 /* While the pre-paint script has flagged a boot, keep the app chrome hidden so it
@@ -1037,6 +987,10 @@ html.crt-off body {
 .hero__edu {
   margin: var(--sp-1) 0;
   color: var(--green-dim);
+  /* A step up from the dim token, on every phosphor. Measured on the composite
+     at 1512px on 2026-11-29: the plain token read 4.47:1 over the hero's glow,
+     a hair under the 4.5 floor. The line above is the fallback. */
+  color: color-mix(in srgb, var(--green-dim) 86%, var(--green));
   font-size: 0.9rem;
 }
 
@@ -1581,14 +1535,6 @@ html.js .exp__spine {
   right: 0;
   height: 24vh;
   background: linear-gradient(transparent, rgba(255, 255, 255, 0.11), transparent);
-}
-
-/* ----- boot extras -------------------------------------------------------- */
-.boot__mem {
-  margin-top: var(--sp-2);
-  color: var(--green);
-  font-variant-numeric: tabular-nums;
-  white-space: pre;
 }
 
 /* ----- terminal ghost completion ------------------------------------------ */
@@ -2155,6 +2101,60 @@ html.js .exp__spine {
     align-items: center;
   }
 }
+
+/* ----- the whole row on one screen (2026-11-29) ---------------------------
+   The sideways-scrolling list below was Fergus's call on 2026-09-06, when the
+   bar held seven links. It holds five now, and on a 390px phone it still cut
+   the third one at "cd proje" with two more out of sight: the first thing a
+   stranger read was a clipped word. So on a narrow screen "cd" is said once,
+   by the prompt, and the links are its arguments:
+
+     $ cd  ~  experience  projects  writing  tools
+
+   31 characters of link at 0.8rem is 239px; with 4px either side of each
+   word, a 44px square for "~" and a 44px prompt the row is 355px, so it fits
+   from 360 up and spreads into whatever is spare. Under that (a 320px phone) the list still scrolls, as before. The
+   prompt keeps its 44px square because it is still the arcade's hold door.
+   This block comes after the 768px one in source so it wins at equal
+   specificity; `app/globals.test.ts` holds the order and the arithmetic. */
+@media (max-width: 680px) {
+  .nav__user,
+  .nav__cd {
+    display: none;
+  }
+  .nav__prompt {
+    justify-content: center;
+    min-width: 44px;
+    padding: 0 var(--sp-1) 0 var(--sp-2);
+  }
+  .nav__prompt::after {
+    content: "$ cd";
+    white-space: pre;
+  }
+  .nav__list {
+    gap: 0;
+    padding: 0 var(--sp-1) 0 0;
+    justify-content: space-between;
+  }
+  .nav__link {
+    padding: 0 4px;
+  }
+  /* The link is as tall as the bar here, so its bottom border lands on the
+     bar's own edge and the active page had no mark but its colour. Underline
+     the word instead. */
+  .nav__link.is-active {
+    border-bottom-color: transparent;
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 6px;
+  }
+  /* A thumb wide, with the "~" at its left so it sits next to the "cd" it
+     belongs to rather than adrift in the middle of its own square. */
+  .nav__list li:first-child .nav__link {
+    min-width: 44px;
+  }
+}
+
 
 /* ----- touch affordances -------------------------------------------------
    A magnetic spring means nothing without a cursor, so on touch the nav links
@@ -3579,6 +3579,15 @@ h4.prose__h {
   .term-dock {
     --dock-edge: max(12px, env(safe-area-inset-right));
     --dock-foot: max(12px, env(safe-area-inset-bottom));
+  }
+  /* A floating button passes over whatever scrolls under it. At 94% the
+     Hatch105 logo read through it on the home page's first screen, which
+     looked like two things colliding; solid, with a ring of the page's own
+     dark around it, it reads as a control sitting on top (2026-11-29). */
+  .term-handle,
+  .dock-pill {
+    background: #070b07;
+    box-shadow: 0 0 0 4px rgba(5, 8, 5, 0.92), 0 10px 28px rgba(0, 0, 0, 0.5), inset 0 0 14px rgba(51, 255, 102, 0.05);
   }
   .shell {
     --shell-edge: max(8px, env(safe-area-inset-right));

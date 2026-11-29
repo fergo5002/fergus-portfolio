@@ -69,10 +69,13 @@ node scripts/mutation-check.mjs
 docker build -f Dockerfile.parity -t fergus-portfolio-parity .
 ```
 
-The boot types a BIOS that reads the visitor's own machine and has the beam trace
-the site's mark in one stroke. There is no idle animation.
-`boot-check` proves the boot's privacy only against a build with a PostHog key
-(any value); CI runs it with `--no-ingest --no-beam --no-shots`.
+The boot is a television switching on: a line strikes across the middle and the
+page opens out of it, in about a second. It reads nothing about the visitor.
+`boot-check` drives it in Chromium and WebKit; CI runs it with no flags.
+
+`MCP_REGISTRY_KEY="$(auth get MCP_REGISTRY_KEY_FERGUSOREILLY_DEV)" node scripts/mcp-registry-publish.mjs`
+publishes `server.json` to the official MCP registry (`--dry-run` stops before
+anything is sent). A published version cannot be edited: raise the version.
 
 `revision-check` defaults to port 3210; set `REVISION_BASE` for another server.
 It sends no live email unless explicitly run with `--send`. A local server with
