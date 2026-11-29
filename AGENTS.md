@@ -48,7 +48,7 @@ Other npm scripts cover the lab, IndexNow, the phone and arcade phone checks, th
 
 ## Deploy
 
-Git-linked to Vercel (`fergo5002/fergus-portfolio`, production branch `main`), so **a push to main ships**. The repository is public, which is what makes that true. `main` requires the `check`, `mutation` and `phone` GitHub Actions jobs, so code goes through pull requests; docs-only commits may land on `main` directly.
+Git-linked to Vercel (`fergo5002/fergus-portfolio`, production branch `main`), so **a push to main ships**. The repository is public, which is what makes that true. `main` requires the `check` and `phone` GitHub Actions jobs, a few minutes between them, so code goes through pull requests. The mutation cases and the long browser battery are the `full` workflow, weekly and on demand; docs-only commits may land on `main` directly.
 
 **Confirm every deployment by reading `readyState` and `aliasAssigned` from the Vercel API** (`https://api.vercel.com/v13/deployments/<id>?teamId=<team>`), never the CLI's exit code or `vercel ls` (which renders `BLOCKED` as `UNKNOWN`). Every Vercel CLI call passes `--token "$VERCEL_TOKEN_PERSONAL" --scope larry-pm`. Never verify a deploy by curling `/_vercel/insights/script.js`: that path 404s on a working deployment. Full detail, including the `BLOCKED` history: `docs/agents/shipping.md`.
 

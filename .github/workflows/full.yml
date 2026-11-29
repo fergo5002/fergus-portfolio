@@ -1,0 +1,158 @@
+# The whole battery: every mutation case and every browser check. Half an hour
+# of runner time, so it does not sit in front of a pull request (ci.yml does
+# that in a few minutes). It runs every Monday morning against main, and on
+# demand: Actions, "full", "Run workflow", on any branch.
+#
+# Run it by hand before shipping a change to a guard, the contact feature, a
+# brightness constant, a tool or the arcade. A red weekly run is a real fault
+# on main and wants looking at.
+name: full
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 5 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  mutation-cases:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        # Six, not four (2026-09-28): the tools rebuild took the catalogue from
+        # 339 cases to 453, and two of four shards ran into the 25-minute limit
+        # and were cancelled. More shards keeps each one well inside it.
+        shard: [1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: node --test scripts/mutation-shards.test.mjs
+      - run: node scripts/mutation-check.mjs --shard ${{ matrix.shard }}/6
+
+  # Preserve the named gate. Every mutation runs, in separate checkouts, and a
+  # skipped, cancelled or failed shard can never produce a green release gate.
+  mutation:
+    runs-on: ubuntu-latest
+    needs: mutation-cases
+    if: ${{ always() }}
+    steps:
+      - run: test "$MUTATION_RESULT" = success
+        env:
+          MUTATION_RESULT: ${{ needs.mutation-cases.result }}
+
+  browsers:
+    runs-on: ubuntu-latest
+    # 34.5 minutes on main by 2026-11-13; the dock, hold door and contact checks
+    # added on 2026-11-25 took it past 40, cancelled partway through, not failed.
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # Browser binaries are cached by lockfile hash; --with-deps still puts
+      # the OS libraries WebKit needs on the runner, which is not cacheable.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - run: npx playwright install --with-deps webkit chromium
+      - run: npm run build
+        env:
+          NEXT_PUBLIC_POSTHOG_KEY: ""
+      - name: start the production server
+        run: |
+          nohup npm start > .phone-check-server.log 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -sf http://localhost:3000/tools > /dev/null; then exit 0; fi
+            sleep 1
+          done
+          echo "next start did not answer on :3000 within 60s"
+          cat .phone-check-server.log
+          exit 1
+      # The instrument first. A check that has never been seen to fail proves
+      # nothing when it passes.
+      - name: prove the phone check can fail
+        run: node scripts/phone-check.mjs --self-test --out .phone-check
+      - name: phone check on every sitemap route family
+        run: node scripts/phone-check.mjs --base http://localhost:3000 --from-sitemap --routes '/contact?meet=coffee' --out .phone-check
+      # The other end of the range: five monitor sizes from 1600 to a 5120
+      # super-ultrawide, where the page fills and every route tiles.
+      - name: prove the wide-screen check can fail
+        run: node scripts/wide-check.mjs --self-test
+      - name: wide-screen check on every sitemap route family
+        run: node scripts/wide-check.mjs --base http://localhost:3000 --from-sitemap
+      - name: phone and desktop shell interactions
+        run: node scripts/phone-polish-check.mjs --base http://localhost:3000 --out .phone-check/polish
+      - name: homepage and meeting request journeys
+        run: node scripts/revision-check.mjs
+        env:
+          REVISION_BASE: http://localhost:3000
+      - name: inline shell, shared history and contact placement
+        run: node scripts/home-terminal-check.mjs
+        env:
+          REVISION_BASE: http://localhost:3000
+      - name: gravity drops only what is visible and puts it back
+        run: node scripts/gravity-check.mjs
+        env:
+          REVISION_BASE: http://localhost:3000
+      - name: a missing page is a 404 test card with a way home
+        run: node scripts/not-found-check.mjs
+        env:
+          REVISION_BASE: http://localhost:3000
+      - name: the cold boot's line, its reveal, a click part-way and the beam stopping
+        run: node scripts/boot-check.mjs
+        env:
+          REVISION_BASE: http://localhost:3000
+      - name: eject's hardware works, fits a phone and agrees with the bezel
+        run: node scripts/eject-check.mjs --no-shots
+        env:
+          REVISION_BASE: http://localhost:3000
+      - name: phone check through the hidden arcade door
+        run: node scripts/arcade-phone-check.mjs --base http://localhost:3000 --out .phone-check/arcade
+      - name: tools workflows on desktop and phones
+        run: |
+          node scripts/tools-check.mjs --base http://localhost:3000
+          node scripts/tools-check.mjs --base http://localhost:3000 --engine webkit --width 390
+          node scripts/tools-check.mjs --base http://localhost:3000 --engine webkit --width 320
+      - name: Overlap through two actual peer connections
+        run: node scripts/overlap-peer-check.mjs http://localhost:3000
+      - name: selected studios, downloads and mobile workflows
+        run: |
+          node scripts/studio-public-check.mjs
+          node scripts/studio-check.mjs
+        env:
+          LAB_URL: http://localhost:3000
+          STUDIO_PREFIX: /tools
+      - name: studio file boundaries and redaction pixels
+        run: node scripts/studio-boundaries.mjs
+        env:
+          LAB_URL: http://localhost:3000
+          STUDIO_PREFIX: /tools
+      - name: arcade game over, replay, sound and forget
+        run: node scripts/arcade-flow-check.mjs
+        env:
+          ARCADE_BASE: http://localhost:3000
+      - name: the arcade room scrolls under a real wheel
+        run: node scripts/arcade-scroll-check.mjs --base http://localhost:3000
+      - name: every cabinet on a desktop, played through its real input
+        run: node scripts/arcade-visual-check.mjs
+        env:
+          ARCADE_BASE: http://localhost:3000
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: phone-check-screenshots
+          path: .phone-check/
+          if-no-files-found: ignore
+          include-hidden-files: true
