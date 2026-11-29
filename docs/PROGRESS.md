@@ -1,3 +1,8 @@
+## 2026-11-29: effects 15% quieter
+
+- [x] Fergus: "reduce effects by 15% intensity". `EFFECT_STRENGTH` and `--fx` go from 0.75 to
+  0.64 (0.75 times 0.85). A test now holds the two equal.
+
 ## 2026-11-29: the boot is a television, and a phone shows the whole nav
 
 Fergus, on the audit's findings: "change the boot-up screen to something shorter and like a TV

@@ -762,7 +762,7 @@ const MUTATIONS = [
   {
     name: "effects: back to full strength",
     file: "lib/system.ts",
-    pattern: /export const EFFECT_STRENGTH = 0\.75;/,
+    pattern: /export const EFFECT_STRENGTH = 0\.64;/,
     replace: "export const EFFECT_STRENGTH = 1;",
     tests: "components/system/PhosphorScreen.test.ts",
   },

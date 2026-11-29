@@ -105,7 +105,10 @@ describe("the light around the pointer is half strength", () => {
 describe("the ambient effects are a quarter quieter (2026-11-25)", () => {
   it("bakes EFFECT_STRENGTH into the shader as FX", () => {
     expect(src).toMatch(/const float FX = \$\{EFFECT_STRENGTH\.toFixed\(3\)\};/);
-    expect(EFFECT_STRENGTH).toBe(0.75);
+    // 0.75 from 2026-11-25, then 15% off that on 2026-11-29: 0.75 * 0.85.
+    expect(EFFECT_STRENGTH).toBe(0.64);
+    const css = readFileSync(join(process.cwd(), "app", "globals.css"), "utf8");
+    expect(css).toContain(`--fx: ${EFFECT_STRENGTH};`);
   });
 
   it("scales the hum, the chromatic split, the rain and the scanlines by it", () => {

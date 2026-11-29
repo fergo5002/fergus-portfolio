@@ -28,8 +28,9 @@ export function isTheme(value: string): value is Theme {
  * it hard to read"). One number, read by the shader here and mirrored by `--fx`
  * in globals.css, so the next adjustment is one line in each. Things a visitor
  * sets off on purpose (degauss, a tap, gravity, eject, the boot) are not scaled.
+ * Down again by 15% on 2026-11-29, at his word (0.75 * 0.85, rounded to 0.64).
  */
-export const EFFECT_STRENGTH = 0.75;
+export const EFFECT_STRENGTH = 0.64;
 
 /**
  * Phosphor colour per theme, as linear-ish 0..1 RGB for the shader. Kept in sync

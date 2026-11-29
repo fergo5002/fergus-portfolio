@@ -55,8 +55,9 @@
   --scanline-intensity: 0.55;
   /* EFFECT_STRENGTH in lib/system.ts, for the layers CSS draws: the scanlines,
      the text glow, the flicker, the vignette and the glass. Fergus asked for
-     them a quarter quieter on 2026-11-25. Change both together. */
-  --fx: 0.75;
+     them a quarter quieter on 2026-11-25 and 15% quieter again on 2026-11-29.
+     Change both together. */
+  --fx: 0.64;
   /* Rotates the sepia base of the image duotone onto each phosphor. Sepia is
      already amber, hence 0deg for that theme. */
   --duotone-hue: 70deg;
