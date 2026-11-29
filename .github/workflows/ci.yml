@@ -1,8 +1,8 @@
 # Two gates on every pull request, a few minutes between them (2026-11-29,
 # Fergus: "Why does CI take half an hour for a personal website? We do not
 # need that much CI"). `check` covers types, unit tests and the production
-# build. `phone` builds the site, then reads every sitemap route on a phone
-# and runs the cold boot in a real browser.
+# build. `phone` builds the site, then reads four routes on a phone and runs
+# the cold boot in a real browser.
 #
 # Everything else that used to run here (the 450 mutation cases in six shards,
 # the wide-screen, tools, studio, arcade, eject and gravity checks: about half
@@ -76,8 +76,10 @@ jobs:
           echo "next start did not answer on :3000 within 60s"
           cat .phone-check-server.log
           exit 1
-      - name: phone check on every sitemap route family
-        run: node scripts/phone-check.mjs --base http://localhost:3000 --from-sitemap --routes '/contact?meet=coffee' --out .phone-check
+      # Four routes, one of each kind of page. The whole sitemap takes a
+      # software-rendered runner over ten minutes; full.yml does that weekly.
+      - name: phone check on the home page, a section, the tools and an article index
+        run: node scripts/phone-check.mjs --base http://localhost:3000 --routes /,/experience,/tools,/writing --out .phone-check
       - name: the cold boot's line, its reveal, a click part-way and the beam stopping
         run: node scripts/boot-check.mjs
         env:

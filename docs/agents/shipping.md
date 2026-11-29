@@ -16,7 +16,7 @@ private is retired; if a git deployment ever comes back `BLOCKED`, that is a fin
 a reason to reach for it.
 
 `main` requires the `check` and `phone` GitHub Actions jobs from `.github/workflows/ci.yml`: types,
-tests and the build, then the phone check across the sitemap and the cold boot in a real browser.
+tests and the build, then the phone check on four routes and the cold boot in a real browser.
 A few minutes. Until 2026-11-29 every pull request also ran 450 mutation cases in six shards and
 about thirty browser checks, half an hour in all, and Fergus called time on it ("we do not need
 that much CI"). Those are `.github/workflows/full.yml` now: every Monday against main, and by
