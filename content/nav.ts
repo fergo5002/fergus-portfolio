@@ -26,8 +26,11 @@ export const navItems = [
  * The routes the top bar shows. `/mcp` stays a channel on the ejected
  * monitor's dial and a `cd mcp` in the terminal, and `/tools` links to it, but
  * Fergus took it out of the top bar on 2026-11-25 along with `cd arcade`.
+ * `/tools` followed on 2026-12-09: still a channel on the dial, a `cd tools` in
+ * the terminal, in the sitemap and on the 404 card, just not in the top bar.
  */
-export const navShown = navItems.filter((item) => item.href !== "/mcp");
+const hidden: readonly string[] = ["/mcp", "/tools"];
+export const navShown = navItems.filter((item) => !hidden.includes(item.href));
 
 /**
  * The arcade is a program the terminal hosts, not a page, so nothing links to
