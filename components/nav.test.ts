@@ -26,6 +26,16 @@ describe("the top bar (Fergus, 2026-11-25)", () => {
   });
 });
 
+describe("the top bar (Fergus, 2026-12-09)", () => {
+  it("shows no cd tools", () => {
+    expect(navShown.map((i) => i.href)).not.toContain("/tools");
+  });
+
+  it("keeps /tools a channel on the ejected monitor's dial", () => {
+    expect(navItems.map((i) => i.href)).toContain("/tools");
+  });
+});
+
 describe("the arcade's hidden door: hold fergus@portfolio for three seconds", () => {
   it("is three seconds", () => {
     expect(ARCADE_HOLD_MS).toBe(3000);

@@ -116,8 +116,9 @@ for (const [width, engine] of [[1440, chromium], [390, webkit], [320, webkit]]) 
     await page.evaluate(() => { document.activeElement?.blur(); window.scrollTo(0, 0); });
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "home overflow");
     await page.screenshot({ path: `${out}/${width}-home.png`, fullPage: true });
-    for (const route of ["/projects", "/experience", "/writing", "/tools"]) {
-      // Follow the site's links, preserving the shell lifetime being tested.
+    for (const route of ["/projects", "/experience", "/writing"]) {
+      // Follow the top bar's links, preserving the shell lifetime being tested.
+      // /tools left the top bar on 2026-12-09, so it is not clicked here.
       await page.locator(`.nav__link[href="${route}"]`).click();
       await page.waitForURL(`${base}${route}`);
       await page.waitForLoadState("networkidle");
