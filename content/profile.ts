@@ -103,7 +103,7 @@ export const profile: Profile = {
   get bio() {
     return [
     `I am ${ageOn(new Date())} years old from Ireland and I love building businesses.`,
-    "I am currently in stealth, working on disrupting the credit space for consumer brands.",
+    "Currently about to launch the first HappyStack Labs business.",
     "Previously I was in Hatch105, which really sparked my love for entrepreneurship, and I built Presterly, an ecom SaaS tool. I also co-founded Tigh Sauna, which is an operating and growth layer for saunas.",
     "Otherwise, I love tennis, playing poker or building random side projects.",
     ];
